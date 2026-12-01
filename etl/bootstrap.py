@@ -21,6 +21,7 @@ TABLES = (
 
 
 def setup():
+    print("[setup] Provisioning PostgreSQL databases and roles...", flush=True)
     with closing(psycopg2.connect(dbname="postgres")) as admin:
         admin.autocommit = True
         with admin.cursor() as cur:
@@ -48,6 +49,7 @@ def setup():
             cur.execute("REVOKE CONNECT ON DATABASE learning_oltp FROM PUBLIC")
             cur.execute("GRANT CONNECT ON DATABASE learning_oltp TO learning_reader")
             cur.execute("GRANT CONNECT,CREATE,TEMPORARY ON DATABASE dwh_staging TO learning_stage")
+    print("[setup] Applying OLTP schema, change journal, and triggers on 11 tables...", flush=True)
     with (
         closing(psycopg2.connect(dbname="learning_oltp")) as source,
         source,
@@ -71,6 +73,10 @@ def setup():
         cur.execute(
             "GRANT CONNECT ON DATABASE learning_oltp TO learning_reader; GRANT USAGE ON SCHEMA oltp TO learning_reader; GRANT SELECT ON ALL TABLES IN SCHEMA oltp TO learning_reader"
         )
+    print(
+        "[setup] Applying staging, silver, quarantine, and control schemas on dwh_staging...",
+        flush=True,
+    )
     with closing(psycopg2.connect(dbname="dwh_staging")) as stage, stage, stage.cursor() as cur:
         cur.execute((ROOT / "dw/ddl/staging_schema.sql").read_text(encoding="utf-8"))
         cur.execute((ROOT / "dw/ddl/control_schema.sql").read_text(encoding="utf-8"))
@@ -79,3 +85,4 @@ def setup():
         cur.execute("GRANT ALL ON ALL TABLES IN SCHEMA silver,staging,quarantine TO learning_stage")
         cur.execute("CREATE SCHEMA IF NOT EXISTS benchmark AUTHORIZATION learning_stage")
         cur.execute("ALTER SCHEMA benchmark OWNER TO learning_stage")
+    print("[setup] Database setup complete.", flush=True)

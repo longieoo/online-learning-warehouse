@@ -113,10 +113,15 @@ def benchmark(runs=5, reuse_mirror=False, warmups=2):
     ch = pg = None
     try:
         ch, pg = ch_connect(), staging_connect()
+        print(
+            "[benchmark] Verifying Gold integrity and preparing PostgreSQL mirror...",
+            flush=True,
+        )
         verify_publication(ch, manifest)
         tables = sorted(manifest["fingerprints"])
         begin = time.perf_counter()
         if reuse_mirror:
+            print("[benchmark] Reusing existing PostgreSQL mirror...", flush=True)
             with pg.cursor() as cur:
                 counts = {}
                 for table in tables:
@@ -129,6 +134,7 @@ def benchmark(runs=5, reuse_mirror=False, warmups=2):
             if n != manifest["fingerprints"][t][0]:
                 raise AssertionError("Mirror count mismatch: " + t)
         # Full row SHA256 comparison, sorted by primary key, before any timing.
+        print("[benchmark] Checking full-row SHA-256 parity across 11 tables...", flush=True)
         equality = {}
         for table in tables:
             key = ch.query(f"DESCRIBE TABLE gold.{table}").first_row[0]
@@ -168,6 +174,10 @@ def benchmark(runs=5, reuse_mirror=False, warmups=2):
                     rows = cur.fetchall()
             return (time.perf_counter_ns() - start) / 1e6, rows
 
+        print(
+            f"[benchmark] Running Q1-Q7 ({warmups} warm-up(s), {runs} measured runs per engine)...",
+            flush=True,
+        )
         for name, template in QUERIES.items():
             queries = {
                 "postgres": template.format(db="benchmark"),
@@ -316,6 +326,10 @@ def benchmark(runs=5, reuse_mirror=False, warmups=2):
         files["metadata.json"] = json.dumps(metadata, indent=2, default=str).encode()
         receipt = publish_bundle(ARTIFACTS / "benchmark", benchmark_id, files)
         metadata["publication"] = receipt["directory"]
+        print(
+            f"[benchmark] Completed and published bundle {benchmark_id} (artifacts/benchmark/latest.json).",
+            flush=True,
+        )
         return metadata
     except Exception as exc:
         save_json(

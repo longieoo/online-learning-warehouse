@@ -78,6 +78,11 @@ def main(argv=None):
     args = parse_args(argv)
     from etl.common import project_lock, source_connect
 
+    if args.command == "all":
+        print(
+            "[all] Running end-to-end workflow: setup -> generate -> pipeline -> reports -> benchmark",
+            flush=True,
+        )
     if args.command in ("setup", "all"):
         from etl.bootstrap import setup
 

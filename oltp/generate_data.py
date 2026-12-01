@@ -11,6 +11,10 @@ def generate(enrollments=500000, seed=2024):
     if enrollments < 100 or enrollments % 100:
         raise ValueError("enrollments must be a positive multiple of 100 (production: 500000)")
     start = time.perf_counter()
+    print(
+        f"[generate] Generating synthetic OLTP dataset (enrollments={enrollments:,}, seed={seed})...",
+        flush=True,
+    )
     fake = Faker("vi_VN")
     fake.seed_instance(seed)
     rng = np.random.default_rng(seed)
@@ -33,6 +37,10 @@ def generate(enrollments=500000, seed=2024):
             copy_frame(conn, "oltp." + table, frame)
             counts[table] = counts.get(table, 0) + len(frame)
 
+        print(
+            "[generate] Loading master tables (users, user_history, instructors, courses, lessons, quizzes, payment_methods)...",
+            flush=True,
+        )
         ids = np.arange(1, users_n + 1)
         cities = np.array(["Ha Noi", "Da Nang", "Ho Chi Minh", "Can Tho"])
         names = [fake.name() for _ in ids]
@@ -204,6 +212,7 @@ def generate(enrollments=500000, seed=2024):
             )
             print(f"Generated {eid[-1]:,}/{enrollments:,} enrollments", flush=True)
         conn.commit()
+        print("[generate] Running ANALYZE on OLTP tables...", flush=True)
         conn.autocommit = True
         with conn.cursor() as cur:
             cur.execute("ANALYZE")
@@ -218,7 +227,10 @@ def generate(enrollments=500000, seed=2024):
             period=["2022-01-01", "2024-12-31"],
         )
         save_json("generation.json", result)
-        print(result, flush=True)
+        print(
+            f"[generate] Completed: {result['total_rows']:,} total rows in {result['seconds']} s",
+            flush=True,
+        )
     except Exception:
         conn.rollback()
         raise

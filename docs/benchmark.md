@@ -47,3 +47,15 @@ The convenient top-level CSV/Markdown copies are replaced individually. They are
 ## What this does not establish
 
 The experiment does not measure query CPU, engine peak memory, I/O, concurrent users, cold-cache performance, multiple hosts or production availability. Data is synthetic and fixed to the modeled learning scenario. Historical results in [verification](verification/README.md) retain their original dates and protocol; the new explicit parity query, storage boundary and integrity checks are not retroactively applied to them.
+
+## Historical 5.72M-row visual comparison (10 November 2026)
+
+The charts below summarize the recorded large-scale benchmark (~5.72M source rows, 2 warm-ups + 5 measured runs, PostgreSQL 2 GiB vs ClickHouse 3 GiB, single host without cold-cache flush; exact figures in [verification/benchmark.md](verification/benchmark.md)):
+
+![Median latency for Q1 to Q6](images/bench-q1-q6.png)
+
+![Median latency for Q7 full scan](images/bench-q7.png)
+
+![PostgreSQL over ClickHouse median speedup ratio](images/bench-speedup.png)
+
+![Recorded storage boundaries across engines](images/bench-storage.png)

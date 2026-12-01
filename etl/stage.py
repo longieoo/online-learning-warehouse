@@ -205,6 +205,7 @@ def stage_source(mode):
             # Every XID below xmin has finished, including transactions that began before this run.
             catalog.execute("SELECT pg_snapshot_xmin(pg_current_snapshot())::text::bigint")
             upper = catalog.fetchone()[0]
+            print(f"[stage] Extracting OLTP ({mode}, safe_xid < {upper})...", flush=True)
             if mode == "full":
                 writer.execute("TRUNCATE staging.source_versions,staging.pending_changes")
                 writer.execute(
@@ -235,8 +236,10 @@ def stage_source(mode):
                 )
                 if row := writer.fetchone():
                     marks.append((table, *row))
+                suffix = f", {rejected[table]:,} quarantined" if rejected[table] else ""
                 print(
-                    f"{table}: {extracted[table]:,} extracted / {counts[table]:,} clean", flush=True
+                    f"  [stage] {table}: {extracted[table]:,} extracted / {counts[table]:,} clean{suffix}",
+                    flush=True,
                 )
             if mode == "full":
                 # A full snapshot may already see a DELETE above its safe XID.

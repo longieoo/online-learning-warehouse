@@ -17,6 +17,8 @@ The warehouse turns synthetic online-learning transactions into historical, reco
 
 Source and staging are separate databases on the same PostgreSQL service. There is no extra ClickHouse Bronze copy. Original business data remains in OLTP and original change payloads are retained in the source journal or quarantine. The ETL source connection is read-only; initialization and synthetic fixture generation use a separate administrative connection.
 
+![Three-layer architecture and reporting components](images/architecture-layers.png)
+
 ```mermaid
 flowchart LR
   S[(PostgreSQL OLTP)] --> J[Transactional journal]
@@ -37,6 +39,8 @@ flowchart LR
 
 The model is a fact constellation, also called a Galaxy schema: four stars share consistent dimensions. Each fact retains its own grain.
 
+![Galaxy Schema with four facts and seven conformed dimensions](images/galaxy-schema.png)
+
 | Fact | One row represents | Date role | User | Course | Instructor | Lesson | Quiz | Method |
 |---|---|---|---|---|---|---|---|---|
 | `fact_enrollments` | An enrollment, updated as progress changes | enrolled / completed | yes | yes | yes | | | |
@@ -48,6 +52,8 @@ The model is a fact constellation, also called a Galaxy schema: four stars share
 
 Drill-across reports aggregate each fact to a shared grain before joining. Joining payment rows directly to many lesson or quiz rows would multiply amounts. Count distinct people using natural `user_id`, not SCD version key `user_sk`.
 
+![Fact-to-Fact Drill-Across pattern](images/drill-across.png)
+
 Enrollment progress is a current accumulating snapshot. It does not reconstruct progress for every past day. Revenue is retained charged revenue after full-refund flags, attributed to the original payment date; there is no separate refund-date event. Values use integer VND and UTC. The generated calendar covers 2022–2024, and Gold event times have second precision.
 
 ## Full and incremental ingestion
@@ -56,9 +62,13 @@ Full extraction uses a PostgreSQL `REPEATABLE READ` snapshot and batches of at m
 
 Incremental extraction reads `oltp.change_journal`. Source triggers record the transaction ID, revision, operation and payload in the same transaction as the business change. The ETL processes transaction IDs below the snapshot's safe boundary. This prevents an earlier open transaction from being skipped when a later transaction commits first. A long-running source transaction can delay later committed changes; completeness takes priority over advancing an unsafe checkpoint.
 
+![Late-commit safe XID boundary](images/late-commit-watermark.png)
+
 Per-key revision state rejects older journal updates. Pending changes survive a committed Silver transaction followed by a failed Gold build. Deletes produce durable tombstone state so replaying an older update cannot resurrect a removed record.
 
 Invalid new records are quarantined and excluded from Silver. Invalid updates retain the last known clean row. A valid correction resolves the rejection; deletion of an invalid source record also resolves its open rejection.
+
+![Quarantine isolation and automatic resolution flow](images/quarantine-flow.png)
 
 Additive source columns outside the explicit contract are ignored. Missing required columns or incompatible types stop extraction before publication. Schema evolution is intentional: update the contract and mapping for meaningful changes, then rebuild.
 
@@ -66,15 +76,23 @@ Additive source columns outside the explicit contract are ignored. Missing requi
 
 Dimensions are rebuilt when a candidate is needed. New append-only event rows can reuse existing fact partitions and insert only the delta. Updates/deletes of older events rebuild the affected fact. A changed dimension or history mapping can require rebuilding facts. Enrollment revisions are consolidated before serving; changes across enrollment-month partitions force the required rebuild.
 
+![ReplacingMergeTree enrollment consolidation](images/replacing-mergetree.png)
+
 Incremental reuse checks table UUIDs and all-column content fingerprints against the committed publication. A same-row-count mutation therefore cannot silently pass as an intact warehouse. If integrity is lost, the affected build restores data from Silver. A mandatory full rebuild skips scanning the old Gold unnecessarily. These checks add real work to an empty incremental run; historical no-op timings from earlier versions are not promises for the upgraded code.
 
 ## Historical learner attribution
 
 Source `user_history` contains half-open intervals `[valid_from, valid_to)` with `2100-01-01` as the current-version sentinel. Each event selects the learner version whose start is the nearest one not after the event, using `ASOF JOIN`; validation also checks that the event precedes the interval end.
 
+![SCD Type 2 learner attribution with ASOF JOIN](images/scd2-asof-join.png)
+
 An activity exactly at the new version's start belongs to the new version. Enrollment uses enrollment time even when completion occurs after a move; payment, lesson and quiz events use their respective event times. The gate checks a single current version, interval ordering and coverage. The warehouse cannot invent history absent from the source.
 
 ## Publication and recovery
+
+![Advisory lock coordination](images/advisory-lock.png)
+
+![Crash recovery after interrupted table exchange](images/crash-recovery-flow.png)
 
 ```mermaid
 stateDiagram-v2

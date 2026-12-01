@@ -75,10 +75,16 @@ def pipeline(mode="full"):
     )
     record_run(manifest, "extracting")
     save_json("pipeline.json", manifest)
+    print(f"[pipeline] Starting {mode} run {manifest['run_id']}...", flush=True)
     committed = False
     with closing(ch_connect()) as ch:
         try:
             manifest["recovered_runs"] = recover(ch)
+            if manifest["recovered_runs"]:
+                print(
+                    f"[pipeline] Recovered {len(manifest['recovered_runs'])} unfinished publication(s).",
+                    flush=True,
+                )
             previous = published()
             for attempt in range(3):
                 try:
@@ -114,6 +120,10 @@ def pipeline(mode="full"):
                 and not staged["pending"]
                 and intact
             ):
+                print(
+                    "[pipeline] No pending changes and Gold fingerprints verified; reusing existing Gold.",
+                    flush=True,
+                )
                 manifest.update(
                     fingerprints=previous["fingerprints"],
                     quality_checks=previous["quality_checks"],
@@ -126,6 +136,7 @@ def pipeline(mode="full"):
                 record_run(manifest, "building")
                 ch.command("DROP DATABASE IF EXISTS gold_build SYNC")
                 fact_actions = {}
+                print("[build] Building candidate Gold tables in gold_build...", flush=True)
                 with silver_bridge(ch):
                     for file in ("gold_schema.sql", "load_gold.sql", "materialized_views.sql"):
                         for sql in statements(ROOT / "dw/ddl" / file):
@@ -147,10 +158,18 @@ def pipeline(mode="full"):
                                     staged["deleted"],
                                     intact,
                                 )
-                                if shadow.startswith("INSERT INTO gold_build.fact_"):
-                                    fact_actions[shadow.split()[2].split(".")[1]] = action
+                                if shadow.startswith("INSERT INTO gold_build."):
+                                    target_table = shadow.split()[2].split(".")[1]
+                                    print(
+                                        f"  [build] gold_build.{target_table}: {action}", flush=True
+                                    )
+                                    if target_table.startswith("fact_"):
+                                        fact_actions[target_table] = action
                             else:
                                 ch.command(shadow)
+                    print(
+                        "[validate] Running fail-closed quality gate on gold_build...", flush=True
+                    )
                     quality = validate(
                         ch=ch, expected=staged["tables"], require_ready=False, database="gold_build"
                     )
@@ -169,6 +188,10 @@ def pipeline(mode="full"):
                 )
                 # The recovery plan is durable BEFORE the first table is exchanged.
                 record_run(manifest, "publishing", plan)
+                print(
+                    f"[publish] Exchanging {len(plan)} tables from gold_build into gold...",
+                    flush=True,
+                )
                 publish(ch, plan)
             manifest.update(
                 status="success",

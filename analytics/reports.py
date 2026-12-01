@@ -27,6 +27,10 @@ def reports():
     )
     ch = ch_connect()
     try:
+        print(
+            f"[reports] Exporting 10 SQL reports to artifacts/reports/{export_id}/...",
+            flush=True,
+        )
         for index in range(1, len(parts), 2):
             name, query = parts[index], parts[index + 1].strip().rstrip(";")
             tick = time.perf_counter()
@@ -48,5 +52,6 @@ def reports():
         metadata["status"] = "success"
         save_json("reports/manifest.json", metadata)
         save_json("reports/" + export_id + "/manifest.json", metadata)
+        print("[reports] Exported 10 reports and published manifest.json.", flush=True)
     finally:
         ch.close()
