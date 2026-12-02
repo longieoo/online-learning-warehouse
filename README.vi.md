@@ -79,6 +79,8 @@ flowchart LR
 
 Bốn quy trình nghiệp vụ (ghi danh, thanh toán, hoàn thành bài giảng, làm bài kiểm tra) có độ mịn khác nhau. Việc tách thành **4 bảng Fact độc lập** liên kết qua **7 bảng Dimension dùng chung** ngăn lỗi cộng lặp số liệu tài chính khi nối nhiều hoạt động.
 
+![Sơ đồ ánh xạ từ 11 bảng OLTP sang Galaxy Schema](docs/images/oltp-to-gold-mapping.png)
+
 ![Kiến trúc tổng thể Galaxy Schema gồm 4 Fact và 7 Dimension](docs/images/galaxy-schema.png)
 
 | Bảng Fact (ClickHouse) | Một dòng đại diện cho | Các chiều liên kết | Chỉ số đo lường chính |
@@ -156,25 +158,29 @@ Chạy tại `http://localhost:8501` gồm 6 trang bằng tiếng Anh (*Overview
 
 ![Phân tích bài kiểm tra và tìm kiếm quiz trên Streamlit Dashboard](docs/images/dashboard-quizzes.jpg)
 
+![Trang Quality & operations theo dõi 123 kiểm tra và Quarantine](docs/images/dashboard-operations.jpg)
+
 ---
 
 ## 6. Đo kiểm hiệu năng (ClickHouse vs PostgreSQL) & Bằng chứng kiểm thử
 
-> **Phân tách rõ phạm vi đo:** Kho tài liệu lưu riêng **benchmark lịch sử quy mô lớn ~5,72 triệu dòng** (10/11/2026) và **bộ kiểm thử chấp nhận nâng cấp trên tập mẫu nhỏ 5.000 enrollments** (15/11/2026). Không dùng kết quả chạy mẫu nhỏ để suy diễn hiệu năng bộ lớn; xem chi tiết tại [docs/verification/README.md](docs/verification/README.md).
+> **Phân tách rõ phạm vi đo:** Kho tài liệu tách biệt **lần chạy thực tế 5,72 triệu dòng** (02/12/2026) với **bộ kiểm thử cô lập mẫu nhỏ 5.000 enrollments** (`scripts/verify.py`), đồng thời giữ nguyên mốc lịch sử tháng 11/2026 tại [docs/verification/README.md](docs/verification/README.md).
 
-### 6.1. Benchmark quy mô lớn (~5,72 triệu dòng nguồn, 10/11/2026)
+### 6.1. Benchmark quy mô lớn 5,72 triệu dòng (02/12/2026)
 
-Đo trên **11 bảng Gold đối chứng** đã khớp 100% mã băm SHA-256 toàn dòng và kết quả multiset từng truy vấn (2 lượt làm nóng + 5 lượt đo luân phiên trên cùng máy Docker; PostgreSQL giới hạn 2 GiB RAM, ClickHouse 3 GiB RAM, không xả cache — xem giới hạn tại [docs/benchmark.md](docs/benchmark.md)):
+Đo trên **11 bảng Gold đối chứng** đã khớp 100% mã băm SHA-256 toàn dòng và kết quả multiset từng truy vấn (`2` lượt làm nóng + `5` lượt đo luân phiên trên cùng máy Docker; PostgreSQL giới hạn `2 GiB` RAM, ClickHouse `3 GiB` RAM, `4` CPU quota, không xả cache — chi tiết đầy đủ tại [docs/verification/benchmark-20261202.md](docs/verification/benchmark-20261202.md)):
 
 | Truy vấn | PostgreSQL trung vị (ms) | ClickHouse trung vị (ms) | Tỷ số PG / CH |
 |---|---:|---:|---:|
-| `Q1_monthly_revenue` | 56.712 | 15.321 | **3.702x** |
-| `Q2_slice_category` | 12.355 | 9.926 | **1.245x** |
-| `Q3_four_dimensions` | 141.474 | 56.871 | **2.488x** |
-| `Q4_window_running_total` | 57.772 | 15.503 | **3.726x** |
-| `Q5_cube` | 281.256 | 24.086 | **11.677x** |
-| `Q6_drill_across` | 80.165 | 18.045 | **4.442x** |
-| `Q7_learning_full_scan` | 7111.603 | 223.077 | **31.88x** |
+| `Q1_monthly_revenue` | 47.681 | 11.147 | **4.28x** |
+| `Q2_slice_category` | 10.754 | 8.263 | **1.30x** |
+| `Q3_four_dimensions` | 107.354 | 44.367 | **2.42x** |
+| `Q4_window_running_total` | 40.340 | 11.709 | **3.45x** |
+| `Q5_cube` | 219.785 | 21.311 | **10.31x** |
+| `Q6_drill_across` | 61.896 | 14.200 | **4.36x** |
+| `Q7_learning_full_scan` | 5,203.313 | 145.043 | **35.87x** |
+
+Trên cùng 11 bảng đối chứng, PostgreSQL chiếm **985,34 MiB** (gồm cả index), trong khi ClickHouse chiếm **148,50 MiB** trên đĩa (**389,70 MiB** dữ liệu cột chưa nén).
 
 ![So sánh thời gian trung vị Q1 đến Q6](docs/images/bench-q1-q6.png)
 
@@ -184,15 +190,10 @@ Chạy tại `http://localhost:8501` gồm 6 trang bằng tiếng Anh (*Overview
 
 ![Dung lượng dữ liệu theo ranh giới đo đã ghi nhận](docs/images/bench-storage.png)
 
-### 6.2. Bộ kiểm thử chấp nhận phiên bản nâng cấp (15/11/2026)
+### 6.2. Kiểm thử vận hành thực tế & Bộ kiểm thử cô lập 12 bước (02/12/2026)
 
-Chạy trên dự án Docker cô lập (`5.000` enrollments / `69.203` dòng nguồn) hoàn tất 12 bước trong `217.351 giây` ([biên nhận chi tiết](docs/verification/README.md)):
-
-- **69** unit test offline đạt (0 skip, 0 lỗi) + **14** test giao diện Dashboard nghiêm ngặt.
-- **123** kiểm tra chất lượng Gold fail-closed đạt.
-- **23** kịch bản giả lập lỗi & khôi phục đạt (khóa đọc/ghi, phát hiện sửa lén cùng số dòng, lệch schema, commit muộn, cách ly Quarantine & sửa lại, xóa & chống hồi sinh, bảo toàn Gold khi lỗi gate, cắt ngang lúc đổi bảng và tự khôi phục).
-- **15** kiểm tra Dashboard trực tiếp đối khớp độc lập với Silver.
-- Khớp mã băm SHA-256 **11** bảng đối chứng và toàn bộ kết quả **7** cặp truy vấn benchmark.
+- **Kiểm thử vận hành trên cụm 5,72 triệu dòng**: Đã chạy thực tế nạp tăng dần `+10.000` lượt làm kiểm tra, cập nhật bản ghi cũ kết hợp khử trùng lặp qua `ReplacingMergeTree`, và tiêm 5 học viên sai/rỗng email để kiểm chứng `quarantine.quarantine_records` chặn đứng 100% dòng lỗi (5 học viên hợp lệ đi vào `gold.dim_user`, `0` dòng lỗi lọt sang Gold).
+- **Bộ kiểm thử cô lập 12 bước (`scripts/verify.py`, project `learning-dw-smoke-20261202001858-efadc0ce`, `5.000` enrollments)**: Đạt toàn bộ 12 bước trong **74,9 giây** (dùng image vừa build), gồm **23** kịch bản sự cố/khôi phục, **15** kiểm tra Dashboard trực tiếp đối khớp Silver, **123** kiểm tra chất lượng Gold fail-closed và bộ unit/integration test ([biên nhận chi tiết](docs/verification/README.md)).
 
 ---
 

@@ -79,6 +79,8 @@ flowchart LR
 
 Enrollment, payment, lesson completion, and quiz attempt events operate at incompatible grains (one enrollment maps to one payment, dozens of lessons, and multiple quiz attempts). Separating them into **four independent fact tables** sharing **seven conformed dimensions** avoids fan-out traps and preserves exact arithmetic.
 
+![OLTP to Galaxy Schema mapping](docs/images/oltp-to-gold-mapping.png)
+
 ![Galaxy Schema with four facts and seven conformed dimensions](docs/images/galaxy-schema.png)
 
 | Fact Table (ClickHouse) | One Row Represents | Linked Dimensions | Key Measures |
@@ -156,25 +158,29 @@ Served at `http://localhost:8501` across **Overview**, **Finance**, **Learning**
 
 ![Assessment performance and quiz search on Streamlit Dashboard](docs/images/dashboard-quizzes.jpg)
 
+![Quality & operations status page on Streamlit Dashboard](docs/images/dashboard-operations.jpg)
+
 ---
 
 ## 6. Performance Benchmark (ClickHouse vs PostgreSQL) & Verification Evidence
 
-> **Scope distinction:** The repository preserves both the **historical 5.72M-row benchmark** (10 Nov 2026) and the **upgraded isolated verification suite** (15 Nov 2026, 5,000-enrollment fixture). A small smoke fixture does not revalidate large-scale timings; both scopes are documented separately in [docs/verification/README.md](docs/verification/README.md).
+> **Scope distinction:** The repository separates the **full-scale 5.72M-row execution** (02 Dec 2026) from the **isolated 5,000-enrollment smoke verifier** (`scripts/verify.py`), while retaining the older Nov 2026 baseline in [docs/verification/README.md](docs/verification/README.md).
 
-### 6.1. Large-Scale Historical Benchmark (~5.72M Source Rows, 10 Nov 2026)
+### 6.1. Full-Scale 5.72M-Row Benchmark (02 Dec 2026)
 
-Measured over **11 mirrored Gold tables** with verified identical full-row SHA-256 hashes and multiset-identical query results (2 warm-ups + 5 alternating measured runs per engine on a single Docker host; PostgreSQL 2 GiB RAM vs ClickHouse 3 GiB RAM, no OS cache flush — see [docs/benchmark.md](docs/benchmark.md)):
+Measured over **11 mirrored Gold tables** (`dim_course`, `dim_date`, `dim_instructor`, `dim_lesson`, `dim_payment_method`, `dim_quiz`, `dim_user`, `fact_enrollments`, `fact_payments`, `fact_lesson_completions`, `fact_quiz_attempts`) with verified identical full-row SHA-256 hashes and multiset-identical query results (`2` warm-ups + `5` alternating measured runs per engine on a single Docker host; PostgreSQL `2 GiB` RAM vs ClickHouse `3 GiB` RAM, `4` CPU quota, no OS cache flush — full protocol and limitations in [docs/verification/benchmark-20261202.md](docs/verification/benchmark-20261202.md)):
 
 | Query | PostgreSQL median (ms) | ClickHouse median (ms) | PG / CH Ratio |
 |---|---:|---:|---:|
-| `Q1_monthly_revenue` | 56.712 | 15.321 | **3.702x** |
-| `Q2_slice_category` | 12.355 | 9.926 | **1.245x** |
-| `Q3_four_dimensions` | 141.474 | 56.871 | **2.488x** |
-| `Q4_window_running_total` | 57.772 | 15.503 | **3.726x** |
-| `Q5_cube` | 281.256 | 24.086 | **11.677x** |
-| `Q6_drill_across` | 80.165 | 18.045 | **4.442x** |
-| `Q7_learning_full_scan` | 7111.603 | 223.077 | **31.88x** |
+| `Q1_monthly_revenue` | 47.681 | 11.147 | **4.28x** |
+| `Q2_slice_category` | 10.754 | 8.263 | **1.30x** |
+| `Q3_four_dimensions` | 107.354 | 44.367 | **2.42x** |
+| `Q4_window_running_total` | 40.340 | 11.709 | **3.45x** |
+| `Q5_cube` | 219.785 | 21.311 | **10.31x** |
+| `Q6_drill_across` | 61.896 | 14.200 | **4.36x** |
+| `Q7_learning_full_scan` | 5,203.313 | 145.043 | **35.87x** |
+
+Across those 11 mirrored tables, PostgreSQL uses **985.34 MiB** (including indexes) while ClickHouse active parts occupy **148.50 MiB** on disk (**389.70 MiB** uncompressed columns).
 
 ![Median latency comparison Q1 to Q6](docs/images/bench-q1-q6.png)
 
@@ -184,15 +190,10 @@ Measured over **11 mirrored Gold tables** with verified identical full-row SHA-2
 
 ![Storage footprint comparison under documented boundaries](docs/images/bench-storage.png)
 
-### 6.2. Upgraded Isolated Acceptance Suite (15 Nov 2026)
+### 6.2. Live Operational Tests & Isolated 12-Step Verification (02 Dec 2026)
 
-Verified in a fresh isolated Compose project (`5,000` enrollments / `69,203` source rows) across 12 end-to-end steps in `217.351 s` ([receipts](docs/verification/README.md)):
-
-- **69** offline unit tests passed (0 skips, 0 failures) + **14** strict dashboard unit checks.
-- **123** fail-closed Gold quality checks passed.
-- **23** deliberate failure/recovery checks passed (reader/writer lock exclusion, same-count corruption detection, schema drift, late commits, quarantine & fix resolution, deletes & tombstone replay protection, quality-failure preservation, mid-exchange process kill & restart recovery).
-- **15** live Streamlit dashboard checks reconciled independently against Silver.
-- **11** mirrored table SHA-256 hashes + **7** benchmark query multiset parity checks matched.
+- **Live 5.72M-row operational validation**: Verified `+10,000` incremental `quiz_attempts` delta ingestion, `ReplacingMergeTree` update consolidation without duplicates, and Quarantine isolation (`5` invalid-email users isolated in `quarantine.quarantine_records` while `5` valid new users loaded cleanly into `gold.dim_user` and `0` dirty rows leaked).
+- **Isolated 12-step Docker verifier (`scripts/verify.py`, project `learning-dw-smoke-20261202001858-efadc0ce`, `5,000` enrollments)**: Passed all 12 steps in **74.9 s** (reusing freshly built images), covering **23** deliberate failure/recovery scenarios, **15** live dashboard/Silver reconciliation checks, **123** fail-closed Gold quality checks, and full unit/integration suites ([receipts](docs/verification/README.md)).
 
 ---
 

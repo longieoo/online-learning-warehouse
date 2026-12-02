@@ -1,6 +1,15 @@
 # Verification evidence
 
-This directory separates historical measurements from the fresh upgrade acceptance run. A successful small-fixture check does not revalidate the old full-scale timings, and an old large benchmark is not a fresh result for the current revision.
+This directory separates historical measurements from current acceptance and full-scale runs. A successful small-fixture check does not revalidate full-scale timings, and an older benchmark is not treated as a fresh result after code changes.
+
+## Full-scale 5.72M-row execution & isolated smoke on 02 December 2026
+
+1. **Full-scale 5.72M-row run (`cli.py all`, 500,000 enrollments / 5,722,103 source rows)**:
+   - Synthetic generation completed in **153.64 s**; full ETL (`run_id`: `0ecac94d4dce4adeaa5026a2c3b0408e`) completed in **169.619 s** (Python peak RSS `251.13 MiB`) with **123/123 quality checks** passing and zero-error VND revenue reconciliation.
+   - All 10 analytical CSV reports exported with SHA-256 manifest, followed by full **ClickHouse vs PostgreSQL parity and timing benchmark** ([02 Dec 2026 benchmark record](benchmark-20261202.md)): all 11 mirrored tables matched full-row SHA-256 hashes, all 7 query pairs matched multisets, with median ClickHouse speedup ranging from **1.30x (`Q2`)** to **35.87x (`Q7`)**.
+   - Three-stage operational validation on the live 5.72M-row stack verified incremental delta ingestion (`+10,000` quiz attempts), update consolidation without duplicates via `ReplacingMergeTree`, and Quarantine isolation (`5` invalid-email users captured in `quarantine.quarantine_records` while `5` valid users loaded into `gold.dim_user` and `0` dirty rows leaked).
+2. **Fresh isolated 12-step verifier (`scripts/verify.py`, project `learning-dw-smoke-20261202001858-efadc0ce`, 5,000 enrollments)**:
+   - All **12 steps** passed in **74.9 s** (reusing freshly built images), including **23 failure/recovery assertions** (`regression.json`), **15 live dashboard checks** reconciled independently against Silver (`dashboard-tests.json`), strict dashboard offline unit tests, and runner unit/integration suites.
 
 ## Fresh upgrade acceptance on 15 November 2026
 

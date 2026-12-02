@@ -39,6 +39,8 @@ flowchart LR
 
 The model is a fact constellation, also called a Galaxy schema: four stars share consistent dimensions. Each fact retains its own grain.
 
+![OLTP to Galaxy Schema mapping](images/oltp-to-gold-mapping.png)
+
 ![Galaxy Schema with four facts and seven conformed dimensions](images/galaxy-schema.png)
 
 | Fact | One row represents | Date role | User | Course | Instructor | Lesson | Quiz | Method |
