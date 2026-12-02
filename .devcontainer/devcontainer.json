@@ -1,0 +1,32 @@
+{
+  "name": "Online Learning Warehouse (PostgreSQL + ClickHouse + Streamlit)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "version": "latest",
+      "moby": true
+    }
+  },
+  "postCreateCommand": "python -m pip install --upgrade pip && pip install -r requirements.lock.txt -r demo/requirements.lock.txt -r requirements-dev.txt",
+  "forwardPorts": [8501, 55432, 58123],
+  "portsAttributes": {
+    "8501": {
+      "label": "Streamlit Analytics Workspace",
+      "onAutoForward": "openBrowser"
+    },
+    "55432": {
+      "label": "PostgreSQL (OLTP & Silver)"
+    },
+    "58123": {
+      "label": "ClickHouse HTTP (Gold)"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}

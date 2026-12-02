@@ -1,0 +1,148 @@
+{
+  "mode": "full",
+  "run_id": "f2f6a44578ac487f9a78ca53f405b656",
+  "status": "success",
+  "tables": {
+    "users": 2500,
+    "courses": 1000,
+    "lessons": 10000,
+    "quizzes": 1000,
+    "payments": 25000,
+    "enrollments": 25000,
+    "instructors": 100,
+    "user_history": 3000,
+    "quiz_attempts": 50000,
+    "payment_methods": 3,
+    "lesson_completions": 180000
+  },
+  "changed": {
+    "users": 2500,
+    "courses": 1000,
+    "lessons": 10000,
+    "quizzes": 1000,
+    "payments": 25000,
+    "enrollments": 25000,
+    "instructors": 100,
+    "user_history": 3000,
+    "quiz_attempts": 50000,
+    "payment_methods": 3,
+    "lesson_completions": 180000
+  },
+  "deleted": [],
+  "pending": {},
+  "seconds": 10.063,
+  "version": 3,
+  "rejected": {
+    "users": 0,
+    "courses": 0,
+    "lessons": 0,
+    "quizzes": 0,
+    "payments": 0,
+    "enrollments": 0,
+    "instructors": 0,
+    "user_history": 0,
+    "quiz_attempts": 0,
+    "payment_methods": 0,
+    "lesson_completions": 0
+  },
+  "safe_xid": 799,
+  "extracted": {
+    "users": 2500,
+    "courses": 1000,
+    "lessons": 10000,
+    "quizzes": 1000,
+    "payments": 25000,
+    "enrollments": 25000,
+    "instructors": 100,
+    "user_history": 3000,
+    "quiz_attempts": 50000,
+    "payment_methods": 3,
+    "lesson_completions": 180000
+  },
+  "gold_uuids": {
+    "dim_date": "83a375fa-b9f3-4685-afec-f9bbe8f023b9",
+    "dim_quiz": "7ad42176-338b-403f-9560-0ebaaa99008b",
+    "dim_user": "8a665f28-dc78-46ad-87f3-6b60070573a2",
+    "dim_course": "e260c6ac-811e-4e10-89be-988181a31205",
+    "dim_lesson": "7def4bf8-83e4-446b-a1f7-bd9b51aa3f55",
+    "fact_payments": "3d69e80b-eb7d-4a2c-93ff-a718036ecb53",
+    "dim_instructor": "19b79e25-0a2a-4291-b5e5-f527017d5d89",
+    "fact_enrollments": "41a10f1d-f376-48ad-835f-a3091a0a9157",
+    "dim_payment_method": "21c56705-89f1-4eed-871d-8ab5fa5d73d0",
+    "fact_quiz_attempts": "d1664bee-75c0-4ffe-abac-49349fd7a7bc",
+    "fact_lesson_completions": "471387d3-ec88-444d-8b13-c6a369a9907c",
+    "mv_course_completion_stats": "80f44982-5645-4ffe-b946-b6794f2711db",
+    "mv_monthly_revenue_summary": "f05865e8-e9fb-41e8-8bc7-ccd5860660f6"
+  },
+  "started_at": "2026-12-02T15:12:16.674607+00:00",
+  "finished_at": "2026-12-02T15:12:26.737810+00:00",
+  "gold_reused": false,
+  "fact_actions": {
+    "fact_payments": "rebuilt",
+    "fact_enrollments": "rebuilt",
+    "fact_quiz_attempts": "rebuilt",
+    "fact_lesson_completions": "rebuilt"
+  },
+  "fingerprints": {
+    "dim_date": [
+      1097,
+      4266302967812554063,
+      3457102935963817141
+    ],
+    "dim_quiz": [
+      1000,
+      3482977383733368888,
+      4762157269550898450
+    ],
+    "dim_user": [
+      3000,
+      14958896483363068106,
+      9403437582184360230
+    ],
+    "dim_course": [
+      1000,
+      6743767973947193199,
+      15304909877629625245
+    ],
+    "dim_lesson": [
+      10000,
+      10321938275860252929,
+      16724422471828246073
+    ],
+    "fact_payments": [
+      25000,
+      6589125497384222871,
+      978552989606312919
+    ],
+    "dim_instructor": [
+      100,
+      17361272672003656699,
+      17443346103763392771
+    ],
+    "fact_enrollments": [
+      25000,
+      13618436937575283874,
+      3737219902074792384
+    ],
+    "dim_payment_method": [
+      3,
+      14358454978583287048,
+      4048812240518748982
+    ],
+    "fact_quiz_attempts": [
+      50000,
+      10928835938552022857,
+      5967196567298564675
+    ],
+    "fact_lesson_completions": [
+      180000,
+      17176978718874269313,
+      4966390762113263445
+    ]
+  },
+  "peak_rss_mib": 232.22,
+  "quality_checks": 123,
+  "recovered_runs": [],
+  "quality_checked_at": "2026-12-02T15:12:26.576412+00:00",
+  "previous_gold_intact": false
+}

@@ -41,6 +41,7 @@ def parse_args(argv=None):
             "reports",
             "benchmark",
             "doctor",
+            "oulad",
             "all",
         ],
     )
@@ -65,11 +66,28 @@ def parse_args(argv=None):
         help="Verify and reuse the existing PostgreSQL Gold mirror",
     )
     parser.add_argument("--mode", choices=["full", "incremental"], default="full")
+    parser.add_argument(
+        "--oulad-dir",
+        default=None,
+        help="Directory for OULAD raw CSVs (default: artifacts/oulad/raw)",
+    )
+    parser.add_argument(
+        "--skip-download",
+        action="store_true",
+        help="Require pre-extracted OULAD CSVs without network access",
+    )
+    parser.add_argument(
+        "--export-parquet",
+        default=None,
+        help="Optional output directory for lightweight OULAD Parquet marts",
+    )
     args = parser.parse_args(argv)
     if args.reuse_mirror and args.command not in ("benchmark", "all"):
         parser.error("--reuse-mirror is only valid for benchmark/all")
     if args.mode != "full" and args.command not in ("pipeline", "all"):
         parser.error("--mode is only valid for pipeline/all")
+    if (args.oulad_dir or args.skip_download or args.export_parquet) and args.command != "oulad":
+        parser.error("--oulad-dir/--skip-download/--export-parquet are only valid for oulad")
     return args
 
 
@@ -118,6 +136,15 @@ def main(argv=None):
             from analytics.reports import reports
 
             reports()
+        if args.command == "oulad":
+            from oulad.pipeline import run_oulad
+
+            run_oulad(
+                raw_dir=args.oulad_dir,
+                skip_download=args.skip_download,
+                export_parquet=args.export_parquet,
+            )
+            return
         if args.command in ("benchmark", "all"):
             from benchmark.run_benchmark import benchmark
 

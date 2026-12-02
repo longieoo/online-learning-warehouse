@@ -246,3 +246,145 @@ def revenue_bridge(frame):
     )
     figure.update_layout(showlegend=False)
     return figure
+
+
+def oulad_engagement_chart(tier_frame):
+    if tier_frame.empty:
+        return base(300)
+    figure = base(300)
+    figure.add_trace(
+        go.Bar(
+            x=tier_frame["engagement_tier"],
+            y=tier_frame["withdrawal_pct"],
+            name="Withdrawal rate (%)",
+            marker_color="#DB794B",
+            text=tier_frame["withdrawal_pct"].map(lambda v: f"{v:.1f}%"),
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Withdrawal: %{y:.1f}%<extra></extra>",
+        )
+    )
+    figure.add_trace(
+        go.Bar(
+            x=tier_frame["engagement_tier"],
+            y=tier_frame["completion_pct"],
+            name="Completion rate (%)",
+            marker_color=BLUE,
+            text=tier_frame["completion_pct"].map(lambda v: f"{v:.1f}%"),
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Completion: %{y:.1f}%<extra></extra>",
+        )
+    )
+    figure.update_layout(barmode="group", legend=dict(y=1.18))
+    figure.update_yaxes(ticksuffix="%", range=[0, 100], nticks=5)
+    return figure
+
+
+def oulad_lateness_chart(bucket_frame):
+    if bucket_frame.empty:
+        return base(300)
+    figure = base(300)
+    figure.add_trace(
+        go.Bar(
+            x=bucket_frame["timeliness_bucket"],
+            y=bucket_frame["fail_share_pct"],
+            name="Fail-cohort share (%)",
+            marker_color="#DB794B",
+            text=bucket_frame["fail_share_pct"].map(lambda v: f"{v:.1f}%"),
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Fail cohort share: %{y:.1f}%<extra></extra>",
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=bucket_frame["timeliness_bucket"],
+            y=bucket_frame["weighted_avg_score"],
+            name="Weighted avg score",
+            yaxis="y2",
+            mode="lines+markers",
+            line=dict(color=BLUE, width=2.5),
+            marker=dict(size=7, color=BLUE),
+            hovertemplate="<b>%{x}</b><br>Avg score: %{y:.1f}<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        yaxis=dict(title="Fail share (%)", ticksuffix="%", range=[0, 42], gridcolor="#EDF0F5"),
+        yaxis2=dict(
+            title="Avg score",
+            overlaying="y",
+            side="right",
+            range=[45, 90],
+            showgrid=False,
+        ),
+        legend=dict(y=1.18),
+    )
+    return figure
+
+
+def oulad_module_chart(module_frame):
+    if module_frame.empty:
+        return base(300)
+    ordered = module_frame.sort_values("withdrawal_pct", ascending=True)
+    figure = base(300)
+    figure.add_trace(
+        go.Bar(
+            x=ordered["withdrawal_pct"],
+            y=ordered["code_module"],
+            orientation="h",
+            name="Withdrawal rate (%)",
+            marker_color="#DB794B",
+            text=ordered["withdrawal_pct"].map(lambda v: f"{v:.1f}%"),
+            textposition="outside",
+            hovertemplate="<b>Module %{y}</b><br>Withdrawal: %{x:.1f}%<extra></extra>",
+        )
+    )
+    figure.update_xaxes(
+        ticksuffix="%", range=[0, max(55, float(ordered["withdrawal_pct"].max()) + 10)]
+    )
+    figure.update_yaxes(type="category", showgrid=False)
+    figure.update_layout(showlegend=False, margin=dict(l=8, r=36, t=16, b=12))
+    return figure
+
+
+def oulad_weekly_signal_chart(weekly_frame):
+    if weekly_frame.empty:
+        return base(300)
+    rows = weekly_frame.sort_values("cutoff_week")
+    figure = base(300)
+    figure.add_trace(
+        go.Scatter(
+            x=rows["cutoff_week"],
+            y=rows["preventable_share_pct"],
+            name="Withdrawals still reachable (%)",
+            mode="lines+markers",
+            line=dict(color=BLUE, width=2.6),
+            marker=dict(size=6, color=BLUE),
+            fill="tozeroy",
+            fillcolor="rgba(79,99,217,.07)",
+            hovertemplate="<b>Week %{x}</b><br>Reachable withdrawals: %{y:.1f}%<extra></extra>",
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=rows["cutoff_week"],
+            y=rows["risk_ratio"],
+            name="Low-engagement risk ratio (x)",
+            yaxis="y2",
+            mode="lines+markers",
+            line=dict(color="#DB794B", width=2.4, dash="dot"),
+            marker=dict(size=6, color="#DB794B"),
+            hovertemplate="<b>Week %{x}</b><br>Relative risk: %{y:.2f}x<extra></extra>",
+        )
+    )
+    figure.update_xaxes(dtick=1, title="Cutoff week")
+    figure.update_layout(
+        yaxis=dict(title="Reachable (%)", ticksuffix="%", range=[0, 80], gridcolor="#EDF0F5"),
+        yaxis2=dict(
+            title="Risk ratio (x)",
+            overlaying="y",
+            side="right",
+            range=[1.0, 2.0],
+            showgrid=False,
+        ),
+        legend=dict(y=1.18),
+    )
+    return figure

@@ -2,11 +2,14 @@
 
 import json
 import os
+from pathlib import Path
 from datetime import date
 from contextlib import closing
 from streamlit.testing.v1 import AppTest
 from demo.data import options, snapshot, comparison_period
 from etl.common import save_json, utc_now, staging_connect
+
+APP_PATH = str(Path(__file__).resolve().parents[1] / "demo" / "app.py")
 
 checks = []
 
@@ -26,7 +29,7 @@ def widget(items, key):
     return next(item for item in items if item.key == key)
 
 
-app = AppTest.from_file("demo/app.py", default_timeout=90).run()
+app = AppTest.from_file(APP_PATH, default_timeout=90).run()
 clean(app)
 check("overview renders four interactive charts", len(app.get("plotly_chart")) == 4)
 for page in app.radio[0].options:
@@ -39,7 +42,7 @@ for page in app.radio[0].options:
                 "dashboard pipeline control is disabled without explicit opt-in",
                 not any(item.label == "Run incremental load" for item in app.button),
             )
-check("all six navigation pages render")
+check("all seven navigation pages render")
 app.radio[0].set_value("Overview").run()
 app.multiselect[0].set_value(["Data"]).run()
 clean(app)

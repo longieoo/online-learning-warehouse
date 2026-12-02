@@ -3,11 +3,14 @@
 import csv
 import io
 import os
+from pathlib import Path
 import unittest
 from contextlib import nullcontext
 from datetime import date, datetime
 from unittest.mock import patch, MagicMock
 from uuid import uuid4
+
+APP_PATH = str(Path(__file__).resolve().parents[1] / "demo" / "app.py")
 
 try:
     import pandas as pd
@@ -185,6 +188,7 @@ class OfflinePageContracts(unittest.TestCase):
             ),
             patch("demo.data.snapshot", return_value=self.data),
             patch("demo.data.operations_snapshot", return_value=self.ops),
+            patch("demo.data.oulad_snapshot", return_value=None),
         ]
         for item in self.patches:
             item.start()
@@ -194,7 +198,7 @@ class OfflinePageContracts(unittest.TestCase):
             item.stop()
 
     def test_all_pages_render_empty_without_query_errors(self):
-        app = AppTest.from_file("demo/app.py", default_timeout=15).run()
+        app = AppTest.from_file(APP_PATH, default_timeout=15).run()
         self.assertFalse(app.exception)
         for page in app.radio[0].options:
             app.radio[0].set_value(page).run()
@@ -204,7 +208,7 @@ class OfflinePageContracts(unittest.TestCase):
         self.assertTrue(any("Read-only dashboard" in item.value for item in app.caption))
 
     def test_operations_page_works_with_incomplete_custom_date_selection(self):
-        app = AppTest.from_file("demo/app.py", default_timeout=15).run()
+        app = AppTest.from_file(APP_PATH, default_timeout=15).run()
         next(item for item in app.selectbox if item.key == "period").set_value("Custom dates").run()
         next(item for item in app.date_input if item.key == "custom_dates").set_value(
             (date(2024, 1, 1),)
@@ -223,7 +227,7 @@ class OfflinePageContracts(unittest.TestCase):
         # Streamlit only emits the duplicate-default warning once per process.
         # Reset its latch so earlier page tests cannot hide a first-visit warning.
         with patch("streamlit.elements.lib.policies._shown_default_value_warning", False):
-            app = AppTest.from_file("demo/app.py", default_timeout=15).run()
+            app = AppTest.from_file(APP_PATH, default_timeout=15).run()
             app.radio[0].set_value("Quizzes").run()
             self.assertFalse(app.warning, [item.value for item in app.warning])
             next(item for item in app.number_input if item.key == "quiz_min").set_value(90).run()
@@ -242,7 +246,7 @@ class OfflinePageContracts(unittest.TestCase):
             patch.dict(os.environ, {"DW_DASHBOARD_ALLOW_PIPELINE": "1"}),
             patch("subprocess.run") as execute,
         ):
-            app = AppTest.from_file("demo/app.py", default_timeout=15).run()
+            app = AppTest.from_file(APP_PATH, default_timeout=15).run()
             app.radio[0].set_value("Quality & operations").run()
             self.assertFalse(app.exception)
             self.assertTrue(any(item.label == "Run incremental load" for item in app.button))

@@ -28,6 +28,8 @@ header[data-testid="stHeader"] {background:transparent;height:2.2rem}
 .sidebar-meta {font-size:11px;line-height:1.9;color:#8f9cbb!important;padding:4px 12px}
 .sidebar-meta strong {color:#cbd4eb!important;font-weight:500}
 .page-top {display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 8px}
+.demo-banner {background:#eef2ff;border:1px solid #cfd8ff;color:#27386b;border-radius:10px;padding:10px 14px;font-size:12px;line-height:1.5;margin:4px 0 10px}
+.demo-banner b {color:#18253d}
 .breadcrumb {font-size:12px;color:#8c97a9;letter-spacing:.1px}
 .breadcrumb b {color:#59687e;font-weight:500}
 .publish-tag {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:11px;color:#526278;background:white;border:1px solid var(--line);border-radius:20px;padding:6px 10px}

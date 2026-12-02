@@ -1,0 +1,203 @@
+{
+  "status": "success",
+  "checked_at": "2026-12-02T15:06:45.765430+00:00",
+  "database": "gold_oulad_build",
+  "checks_passed": 25,
+  "seconds": 1.29,
+  "raw_vle_interactions": 10655280,
+  "raw_total_clicks": 39605099,
+  "checks": [
+    {
+      "name": "oulad.raw.nonempty_courses",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "name": "oulad.raw.student_info_matches_reg",
+      "actual": 32593,
+      "expected": 32593,
+      "passed": true
+    },
+    {
+      "name": "oulad.silver.courses_count",
+      "actual": 22,
+      "expected": 22,
+      "passed": true
+    },
+    {
+      "name": "oulad.silver.students_count",
+      "actual": 32593,
+      "expected": 32593,
+      "passed": true
+    },
+    {
+      "name": "oulad.silver.assessments_count",
+      "actual": 173912,
+      "expected": 173912,
+      "passed": true
+    },
+    {
+      "name": "oulad.silver.click_conservation",
+      "actual": 39605099,
+      "expected": 39605099,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.dim_course_count",
+      "actual": 22,
+      "expected": 22,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.dim_student_count",
+      "actual": 32593,
+      "expected": 32593,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.fact_assessments_count",
+      "actual": 173912,
+      "expected": 173912,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.fact_weekly_rows_count",
+      "actual": 627031,
+      "expected": 627031,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.click_conservation",
+      "actual": 39605099,
+      "expected": 39605099,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.dim_course_unique",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.dim_student_unique",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.fact_weekly_unique",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.fact_assessments_unique",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.final_result_domain",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.assessment_score_bounds",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.nonnegative_clicks",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.weekly_course_fk",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.gold.assessments_course_fk",
+      "actual": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "oulad.mart.early_engagement_student_count",
+      "actual": 32593,
+      "expected": 32593,
+      "passed": true
+    },
+    {
+      "name": "oulad.mart.module_outcomes_count",
+      "actual": 22,
+      "expected": 22,
+      "passed": true
+    },
+    {
+      "name": "oulad.mart.module_outcomes_student_sum",
+      "actual": 32593,
+      "expected": 32593,
+      "passed": true
+    },
+    {
+      "name": "oulad.mart.late_submissions_sum",
+      "actual": 173912,
+      "expected": 173912,
+      "passed": true
+    },
+    {
+      "name": "oulad.mart.weekly_signal_all_weeks",
+      "actual": 12,
+      "expected": 12,
+      "passed": true
+    }
+  ],
+  "fingerprints": {
+    "dim_oulad_course": [
+      22,
+      16959969323252134063,
+      4253972834567829997
+    ],
+    "dim_oulad_student": [
+      32593,
+      3735514946561006294,
+      12280959377850023968
+    ],
+    "fact_oulad_weekly_engagement": [
+      627031,
+      4897384693741797008,
+      13958620212975379416
+    ],
+    "fact_oulad_assessments": [
+      173912,
+      12705130378840267593,
+      13853935435692522779
+    ],
+    "mart_oulad_early_engagement": [
+      32593,
+      14053508278647868115,
+      13020320360273113863
+    ],
+    "mart_oulad_late_submissions": [
+      693,
+      14752091468256968322,
+      18428642757138661330
+    ],
+    "mart_oulad_module_outcomes": [
+      22,
+      15498435790212801361,
+      7912440019274215739
+    ],
+    "mart_oulad_weekly_signal": [
+      96,
+      1627425005371727650,
+      2428228325078476072
+    ]
+  }
+}

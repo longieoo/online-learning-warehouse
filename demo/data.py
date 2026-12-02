@@ -1,10 +1,17 @@
-"""Consistent dashboard snapshots protected by a shared publication lock."""
+"""Consistent dashboard snapshots supporting both ClickHouse Gold and DuckDB/Parquet."""
 
 from contextlib import closing
 from datetime import date, datetime
 import calendar
+import os
 import pandas as pd
-from etl.common import ch_connect, staging_connect, project_lock, require_success
+
+try:
+    from etl.common import ch_connect, staging_connect, project_lock, require_success
+except ModuleNotFoundError:  # pragma: no cover - optional in standalone Parquet cloud demo
+    ch_connect = staging_connect = project_lock = require_success = None
+
+from demo import parquet_backend
 
 FRAME_COLUMNS = {
     "finance": [
@@ -40,6 +47,13 @@ FRAME_COLUMNS = {
 }
 
 
+def backend_name():
+    name = os.getenv("DW_BACKEND", "clickhouse").strip().lower()
+    if name not in {"clickhouse", "parquet"}:
+        raise ValueError("DW_BACKEND must be 'clickhouse' or 'parquet'")
+    return name
+
+
 def validate_scope(start, end, categories):
     """Reject invalid scopes before opening a database connection."""
     if any(not isinstance(value, date) or isinstance(value, datetime) for value in (start, end)):
@@ -70,6 +84,10 @@ def comparison_period(start, end):
 
 def snapshot(run_id, start, end, categories):
     categories = validate_scope(start, end, categories)
+    if backend_name() == "parquet":
+        return parquet_backend.snapshot(
+            run_id, start, end, categories, comparison_period, FRAME_COLUMNS
+        )
     with project_lock(shared=True):
         manifest = require_success()
         if manifest["run_id"] != run_id:
@@ -195,6 +213,8 @@ def snapshot(run_id, start, end, categories):
 
 def operations_snapshot(run_id):
     """Read control-plane status without scanning analytical fact tables."""
+    if backend_name() == "parquet":
+        return parquet_backend.operations_snapshot(run_id)
     with project_lock(shared=True):
         manifest = require_success()
         if manifest["run_id"] != run_id:
@@ -232,6 +252,8 @@ def operations_snapshot(run_id):
 
 
 def options():
+    if backend_name() == "parquet":
+        return parquet_backend.options()
     with project_lock(shared=True):
         manifest = require_success()
         with closing(ch_connect()) as ch:
@@ -252,6 +274,8 @@ def detail(run_id, kind, start, end, categories):
     categories = validate_scope(start, end, categories)
     if kind not in {"study", "movers"}:
         raise ValueError("Unknown drilldown")
+    if backend_name() == "parquet":
+        return parquet_backend.detail(run_id, kind, start, end, categories)
     with project_lock(shared=True):
         if require_success()["run_id"] != run_id:
             raise RuntimeError("Snapshot changed; refresh the portal")
@@ -290,3 +314,30 @@ def detail(run_id, kind, start, end, categories):
                 else ["city", "year", "net_vnd"]
             )
             return pd.DataFrame(result.result_rows, columns=columns)
+
+
+def oulad_snapshot():
+    """Return real-world OULAD marts if loaded/exported, or None cleanly."""
+    if backend_name() == "parquet":
+        return parquet_backend.oulad_snapshot()
+    with closing(ch_connect()) as ch:
+        found = ch.query(
+            """SELECT count() FROM system.tables
+            WHERE database = 'gold_oulad'
+              AND name IN (
+                'mart_oulad_early_engagement',
+                'mart_oulad_late_submissions',
+                'mart_oulad_module_outcomes',
+                'mart_oulad_weekly_signal'
+              )"""
+        ).first_row[0]
+        if int(found) < 4:
+            return None
+        return dict(
+            manifest={"source": "clickhouse", "database": "gold_oulad"},
+            quality={},
+            early=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_early_engagement"),
+            late=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_late_submissions"),
+            modules=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_module_outcomes"),
+            weekly=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_weekly_signal"),
+        )
