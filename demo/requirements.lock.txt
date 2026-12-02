@@ -18,7 +18,7 @@ lz4==4.4.5
 narwhals==2.30.0
 numpy==2.2.1
 packaging==26.4
-pandas==2.2.3
+pandas==3.1.1
 pillow==13.0.0
 plotly==5.24.1
 protobuf==7.36.2
