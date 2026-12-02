@@ -2,6 +2,9 @@
 
 [![Warehouse checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml/badge.svg)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml)
 [![Security checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml/badge.svg)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml)
+[![Streamlit Live Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://online-learning-warehouse.streamlit.app/)
+
+**Live Interactive Demo:** [online-learning-warehouse.streamlit.app](https://online-learning-warehouse.streamlit.app/) *(DuckDB over committed Parquet snapshot — no setup required)*
 
 **PostgreSQL 16 · ClickHouse 24.8 · DuckDB 2.0 · Python 3.12 · Streamlit · Docker Compose**
 
@@ -85,16 +88,16 @@ Measured on **02 December 2026** across 11 mirrored Gold tables (`full-row SHA-2
 
 ## Quickstart
 
-### Option 1 — Zero-Infra Instant Demo (DuckDB / Parquet or Streamlit Cloud)
+### Option 1 — Zero-Infra Instant Demo (Live Cloud or Local DuckDB / Parquet)
 
-No Docker required — runs directly from the committed `4.38 MiB` Parquet snapshot (25K synthetic Gold enrollments + full OULAD marts):
+Try the live hosted workspace immediately at **[online-learning-warehouse.streamlit.app](https://online-learning-warehouse.streamlit.app/)**, or run locally with no Docker required from the committed `4.38 MiB` Parquet snapshot (25K synthetic Gold enrollments + full OULAD marts):
 
 ```sh
 python -m pip install -r demo/requirements.txt
 streamlit run demo/cloud_app.py
 ```
 
-To deploy live for free on **Streamlit Community Cloud**: connect this repository and set **Main file path** to `demo/cloud_app.py`.
+If forking/redeploying on **Streamlit Community Cloud**: set **Main file path** to `demo/cloud_app.py` and select **Python `3.12`** under **Advanced settings**.
 
 ### Option 2 — Full Local Stack (Docker Compose or GitHub Codespaces)
 
