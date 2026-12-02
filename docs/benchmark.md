@@ -50,12 +50,6 @@ The experiment does not measure query CPU, engine peak memory, I/O, concurrent u
 
 ## 5.72M-row visual comparison (02 December 2026)
 
-The charts below summarize the measured 5.72M-row benchmark run on **02 December 2026** (`36afafe20c614a6cba34eaaf04b6a259`, 2 warm-ups + 5 measured runs, PostgreSQL 2 GiB vs ClickHouse 3 GiB, single host without cold-cache flush; exact figures in [verification/benchmark-20261202.md](verification/benchmark-20261202.md)):
+The chart below summarizes the measured 5.72M-row benchmark run on **02 December 2026** (`36afafe20c614a6cba34eaaf04b6a259`, 2 warm-ups + 5 measured runs, PostgreSQL 2 GiB vs ClickHouse 3 GiB, single host without cold-cache flush; exact figures in [verification/benchmark-20261202.md](verification/benchmark-20261202.md)):
 
-![Median latency for Q1 to Q6](images/bench-q1-q6.png)
-
-![Median latency for Q7 full scan](images/bench-q7.png)
-
-![PostgreSQL over ClickHouse median speedup ratio](images/bench-speedup.png)
-
-![Recorded storage boundaries across engines](images/bench-storage.png)
+![PostgreSQL vs ClickHouse benchmark summary](images/benchmark-summary.png)

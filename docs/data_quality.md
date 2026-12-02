@@ -25,7 +25,15 @@ Every row passing type normalization is checked against business rules before en
 | `ERR_INVALID_SCORE` | `correct_count` cannot exceed `total_questions` |
 | `ERR_TIME_INCONSISTENCY` | Enrollment `completed_at` cannot precede `enrolled_at`; SCD2 history requires `valid_from < valid_to` |
 
-![Quarantine isolation and automatic resolution flow](images/quarantine-flow.png)
+```mermaid
+flowchart LR
+  I[Incoming Row] --> V{Valid Contract & Rules?}
+  V -->|Valid| S[(Silver & Gold)]
+  V -->|Invalid New Row| Q[(Quarantine + JSON)]
+  V -->|Invalid Update| K[Keep Clean Silver + Quarantine Delta]
+  Q -->|Upstream Fix / Delete| R[Auto-Resolve Quarantine]
+  R --> S
+```
 
 **Quarantine semantics (`quarantine.quarantine_records`):**
 - Invalid **new** records are written to `quarantine.quarantine_records` with table name, source ID, error code, rejection reason, and raw JSON payload, while clean records in the same batch proceed normally.
@@ -46,5 +54,3 @@ Candidate Gold tables are built in `gold_build` and must pass **all 123 automate
 ## 4. Recoverable Publication (`etl/load_clickhouse.py`, `etl/pipeline.py`)
 
 Before exchanging the first table, the pipeline persists a durable publication plan (candidate and prior table UUIDs) in PostgreSQL (`staging.pipeline_runs`). If interrupted mid-exchange, the next pipeline run detects the incomplete plan, compares live ClickHouse table UUIDs, and restores the warehouse to a consistent state before proceeding.
-
-![Crash recovery after interrupted table exchange](images/crash-recovery-flow.png)
