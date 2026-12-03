@@ -42,7 +42,7 @@ for page in app.radio[0].options:
                 "dashboard pipeline control is disabled without explicit opt-in",
                 not any(item.label == "Run incremental load" for item in app.button),
             )
-check("all seven navigation pages render")
+check("all six navigation pages render")
 app.radio[0].set_value("Overview").run()
 app.multiselect[0].set_value(["Data"]).run()
 clean(app)

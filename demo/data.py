@@ -314,30 +314,3 @@ def detail(run_id, kind, start, end, categories):
                 else ["city", "year", "net_vnd"]
             )
             return pd.DataFrame(result.result_rows, columns=columns)
-
-
-def oulad_snapshot():
-    """Return real-world OULAD marts if loaded/exported, or None cleanly."""
-    if backend_name() == "parquet":
-        return parquet_backend.oulad_snapshot()
-    with closing(ch_connect()) as ch:
-        found = ch.query(
-            """SELECT count() FROM system.tables
-            WHERE database = 'gold_oulad'
-              AND name IN (
-                'mart_oulad_early_engagement',
-                'mart_oulad_late_submissions',
-                'mart_oulad_module_outcomes',
-                'mart_oulad_weekly_signal'
-              )"""
-        ).first_row[0]
-        if int(found) < 4:
-            return None
-        return dict(
-            manifest={"source": "clickhouse", "database": "gold_oulad"},
-            quality={},
-            early=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_early_engagement"),
-            late=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_late_submissions"),
-            modules=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_module_outcomes"),
-            weekly=ch.query_df("SELECT * FROM gold_oulad.mart_oulad_weekly_signal"),
-        )

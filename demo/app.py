@@ -20,10 +20,6 @@ from demo.charts import (
     enrollment_chart,
     payment_mix,
     revenue_bridge,
-    oulad_engagement_chart,
-    oulad_lateness_chart,
-    oulad_module_chart,
-    oulad_weekly_signal_chart,
     METHOD_LABELS,
 )
 from demo.data import (
@@ -32,7 +28,6 @@ from demo.data import (
     snapshot,
     operations_snapshot,
     detail,
-    oulad_snapshot,
 )
 from demo.presentation import (
     metrics,
@@ -48,22 +43,13 @@ from demo.presentation import (
 
 ROOT = Path(__file__).resolve().parents[1]
 
-PAGES = [
-    "Overview",
-    "Finance",
-    "Learning",
-    "Quizzes",
-    "Markets",
-    "OULAD Insights",
-    "Quality & operations",
-]
+PAGES = ["Overview", "Finance", "Learning", "Quizzes", "Markets", "Quality & operations"]
 PAGE_DESCRIPTIONS = {
     "Overview": "Follow revenue, enrollment, and completion in one published snapshot.",
     "Finance": "Understand the path from original transaction value to net revenue.",
     "Learning": "Track enrollment cohorts and their current completion outcomes.",
     "Quizzes": "Compare assessment outcomes with attempt volume and study context.",
     "Markets": "Explore instructors and learner locations at payment time.",
-    "OULAD Insights": "Explore real anonymized Open University cohorts (10.65M VLE interactions, CC BY 4.0).",
     "Quality & operations": "Inspect publication health, quarantined records, and pipeline history.",
 }
 _cards = count()
@@ -103,15 +89,10 @@ def load_operations(run_id):
     return operations_snapshot(run_id)
 
 
-@st.cache_data(ttl=60, show_spinner="Loading OULAD analytical marts…")
-def load_oulad():
-    return oulad_snapshot()
-
-
 def plot(figure, key):
     st.plotly_chart(
         figure,
-        use_container_width=True,
+        width="stretch",
         key=key,
         config={
             "displaylogo": False,
@@ -125,7 +106,7 @@ def table(frame, key, renames=None):
     display = frame.rename(columns=renames or {})
     st.dataframe(
         display.style.format(precision=2, na_rep="—"),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         height=min(380, 38 + len(display) * 35),
     )
@@ -156,7 +137,7 @@ with st.sidebar:
     page = st.radio("Navigation", PAGES, key="nav", label_visibility="collapsed")
     st.divider()
     st.markdown('<div class="nav-caption">DATA</div>', unsafe_allow_html=True)
-    if st.button("↻  Refresh data", use_container_width=True):
+    if st.button("↻  Refresh data", width="stretch"):
         st.cache_data.clear()
         st.rerun()
 
@@ -203,15 +184,12 @@ st.markdown(
 if backend == "parquet":
     st.markdown(
         '<div class="demo-banner"><b>Demo snapshot mode (Parquet + DuckDB)</b> — '
-        "Serving a committed 25,000-enrollment synthetic Gold snapshot alongside the real "
-        "10.65M-interaction OULAD marts. Run locally with Docker Compose for the full "
-        "5.72M-row PostgreSQL → ClickHouse stack.</div>",
+        "Serving a committed 25,000-enrollment Gold snapshot queried offline via DuckDB. "
+        "Run locally with Docker Compose for the full 5.72M-row PostgreSQL → ClickHouse stack.</div>",
         unsafe_allow_html=True,
     )
 st.title(page)
 st.caption(PAGE_DESCRIPTIONS[page])
-
-synthetic_filtered = page not in {"Quality & operations", "OULAD Insights"}
 
 if "period" not in st.session_state:
     st.session_state["period"] = str(bounds[1].year)
@@ -226,7 +204,7 @@ with st.container(key="filterbar"):
             "Custom dates",
         ]
         period = st.selectbox(
-            "Reporting period", periods, key="period", disabled=not synthetic_filtered
+            "Reporting period", periods, key="period", disabled=page == "Quality & operations"
         )
     with second:
         selected = st.session_state["categories"]
@@ -236,11 +214,11 @@ with st.container(key="filterbar"):
             else (selected[0] if len(selected) == 1 else f"{len(selected)} categories")
         )
         st.caption("Course categories")
-        with st.popover(label, use_container_width=True, disabled=not synthetic_filtered):
+        with st.popover(label, width="stretch", disabled=page == "Quality & operations"):
             st.multiselect("Course categories", categories, key="categories")
     with third:
-        st.button("Reset", on_click=reset_filters, use_container_width=True)
-    if period == "Custom dates" and synthetic_filtered:
+        st.button("Reset", on_click=reset_filters, width="stretch")
+    if period == "Custom dates" and page != "Quality & operations":
         chosen = st.date_input(
             "Start date – end date",
             min_value=date(2022, 1, 1),
@@ -252,14 +230,14 @@ with st.container(key="filterbar"):
             st.info("Select both a start date and an end date.")
             st.stop()
         start, end = chosen
-    elif period.startswith("All time") or not synthetic_filtered:
+    elif period.startswith("All time") or page == "Quality & operations":
         start, end = date(2022, 1, 1), date(2024, 12, 31)
     else:
         start, end = date(int(period), 1, 1), date(int(period), 12, 31)
         if int(period) == bounds[1].year:
             end = min(end, bounds[1])
 selected_categories = st.session_state["categories"]
-if not synthetic_filtered:
+if page == "Quality & operations":
     start, end, selected_categories = date(2022, 1, 1), date(2024, 12, 31), categories
 if not selected_categories:
     empty("Select at least one course category to start exploring.")
@@ -267,11 +245,6 @@ if not selected_categories:
 if page == "Quality & operations":
     st.markdown(
         '<div class="scope-caption">Warehouse-wide status · Analytical filters do not apply to this page</div>',
-        unsafe_allow_html=True,
-    )
-elif page == "OULAD Insights":
-    st.markdown(
-        '<div class="scope-caption">Real-world UK Open University dataset (CC BY 4.0) · Independent from 2022–2024 synthetic filters</div>',
         unsafe_allow_html=True,
     )
 else:
@@ -283,12 +256,11 @@ else:
     )
 
 try:
-    if page == "Quality & operations":
-        data = load_operations(manifest["run_id"])
-    elif page == "OULAD Insights":
-        data = load_oulad()
-    else:
-        data = load_data(manifest["run_id"], start, end, selected_categories)
+    data = (
+        load_operations(manifest["run_id"])
+        if page == "Quality & operations"
+        else load_data(manifest["run_id"], start, end, selected_categories)
+    )
 except Exception:
     logging.exception("Dashboard snapshot failed")
     st.error(
@@ -297,7 +269,7 @@ except Exception:
     st.stop()
 
 prior = None
-if synthetic_filtered:
+if page != "Quality & operations":
     monthly = data["finance"].copy()
     funnel = data["funnel"].iloc[0]
     net = int(monthly.net_vnd.sum())
@@ -730,213 +702,6 @@ elif page == "Markets":
                     "The location history could not be loaded. Refresh the snapshot and try again."
                 )
 
-elif page == "OULAD Insights":
-    if data is None:
-        empty(
-            "OULAD marts are not loaded yet. Run `python cli.py oulad --export-parquet demo/snapshot/oulad` to ingest the real Open University dataset (10.65M VLE interactions)."
-        )
-    else:
-        early = data["early"].copy()
-        late = data["late"].copy()
-        modules_df = data["modules"].copy()
-        weekly_df = data["weekly"].copy()
-
-        module_options = ["All modules"] + sorted(modules_df["code_module"].unique().tolist())
-        chosen_module = st.selectbox("Course module", module_options, key="oulad_module")
-        if chosen_module != "All modules":
-            early_f = early.loc[early["code_module"] == chosen_module].copy()
-            late_f = late.loc[late["code_module"] == chosen_module].copy()
-            modules_f = modules_df.loc[modules_df["code_module"] == chosen_module].copy()
-            weekly_f = weekly_df.loc[weekly_df["code_module"] == chosen_module].copy()
-        else:
-            early_f = early
-            late_f = late
-            modules_f = modules_df
-            weekly_f = weekly_df.loc[weekly_df["code_module"] == "ALL"].copy()
-
-        registrations = int(len(early_f))
-        withdrawn_cnt = int(early_f["is_withdrawn"].sum()) if registrations else 0
-        total_clicks = int(early_f["total_clicks_all"].sum()) if registrations else 0
-        zero_df = early_f.loc[early_f["engagement_tier"] == "Zero clicks"]
-        q4_df = early_f.loc[early_f["engagement_tier"] == "Very High (Q4)"]
-        zero_w_pct = ratio(zero_df["is_withdrawn"].sum(), len(zero_df)) if len(zero_df) else None
-        q4_w_pct = ratio(q4_df["is_withdrawn"].sum(), len(q4_df)) if len(q4_df) else None
-
-        metrics(
-            [
-                dict(
-                    label="Module registrations",
-                    value=f"{registrations:,}",
-                    icon="users",
-                    note=f"{early_f['id_student'].nunique():,} distinct students",
-                ),
-                dict(
-                    label="Withdrawal rate",
-                    value=percent(ratio(withdrawn_cnt, registrations)),
-                    icon="chart",
-                    note=f"{withdrawn_cnt:,} withdrawn learners",
-                ),
-                dict(
-                    label="Zero-click W1–4 withdrawal",
-                    value=percent(zero_w_pct),
-                    icon="clock",
-                    delta=f"vs {percent(q4_w_pct)} in Q4" if q4_w_pct is not None else None,
-                    note="Learners with 0 clicks in weeks 1–4",
-                ),
-                dict(
-                    label="VLE total clicks",
-                    value=short_number(total_clicks, 2),
-                    icon="book",
-                    note="10.65M raw interaction events",
-                ),
-            ]
-        )
-
-        tier_order = ["Zero clicks", "Low (Q1)", "Moderate (Q2)", "High (Q3)", "Very High (Q4)"]
-        tier_rows = []
-        for tier in tier_order:
-            sub = early_f.loc[early_f["engagement_tier"] == tier]
-            if not sub.empty:
-                tier_rows.append(
-                    dict(
-                        engagement_tier=tier,
-                        students=int(len(sub)),
-                        withdrawn=int(sub["is_withdrawn"].sum()),
-                        withdrawal_pct=round(100.0 * sub["is_withdrawn"].mean(), 2),
-                        completion_pct=round(100.0 * sub["is_completed"].mean(), 2),
-                        avg_clicks_w1_4=round(float(sub["clicks_w1_4"].mean()), 1),
-                    )
-                )
-        tier_summary = pd.DataFrame(tier_rows)
-
-        bucket_order = ["Early", "On time", "1-3d late", "4-7d late", ">7d late"]
-        bucket_rows = []
-        for bucket in bucket_order:
-            sub = late_f.loc[late_f["timeliness_bucket"] == bucket]
-            total_sub = int(sub["submissions"].sum()) if not sub.empty else 0
-            if total_sub > 0:
-                fail_sub = int(sub.loc[sub["final_result"] == "Fail", "submissions"].sum())
-                scored = sub.dropna(subset=["avg_score"])
-                scored_n = int(scored["submissions"].sum())
-                w_score = (
-                    float((scored["avg_score"] * scored["submissions"]).sum()) / scored_n
-                    if scored_n > 0
-                    else None
-                )
-                bucket_rows.append(
-                    dict(
-                        timeliness_bucket=bucket,
-                        submissions=total_sub,
-                        fail_share_pct=round(100.0 * fail_sub / total_sub, 2),
-                        weighted_avg_score=round(w_score, 2) if w_score is not None else None,
-                    )
-                )
-        bucket_summary = pd.DataFrame(bucket_rows)
-
-        mod_agg = (
-            modules_df.groupby("code_module", as_index=False)
-            .agg(
-                students=("students", "sum"),
-                withdrawn=("withdrawn", "sum"),
-                failed=("failed", "sum"),
-                completed=("passed", "sum"),
-                distinction=("distinction", "sum"),
-                median_clicks_w1_4=("median_clicks_w1_4", "mean"),
-                late_submission_pct=("late_submission_pct", "mean"),
-            )
-            .assign(
-                withdrawal_pct=lambda d: (100.0 * d["withdrawn"] / d["students"]).round(2),
-                fail_pct=lambda d: (100.0 * d["failed"] / d["students"]).round(2),
-                completion_pct=lambda d: (
-                    100.0 * (d["completed"] + d["distinction"]) / d["students"]
-                ).round(2),
-            )
-            .sort_values("withdrawal_pct", ascending=False)
-        )
-
-        left, right = st.columns([1, 1], gap="medium")
-        with left, card():
-            card_title(
-                "Q1 · Early weeks 1–4 engagement vs outcomes",
-                "Zero early engagement predicts nearly 80% withdrawal",
-            )
-            if tier_summary.empty:
-                empty()
-            else:
-                plot(oulad_engagement_chart(tier_summary), "oulad_engagement")
-        with right, card():
-            card_title(
-                "Q2 · Assessment timeliness vs fail share & score",
-                "Risk spikes sharply beyond 7 days late",
-            )
-            if bucket_summary.empty:
-                empty()
-            else:
-                plot(oulad_lateness_chart(bucket_summary), "oulad_lateness")
-
-        left, right = st.columns([1, 1.3], gap="medium")
-        with left, card():
-            card_title(
-                "Q3 · Withdrawal rate by course module",
-                "CCC leads withdrawals (44.5%) and late submissions (66.3%)",
-            )
-            if mod_agg.empty:
-                empty()
-            else:
-                plot(oulad_module_chart(mod_agg), "oulad_modules")
-        with right, card():
-            card_title(
-                "Q4 · Early intervention timing curve (Weeks 1–12)",
-                "Weeks 2–3 preserve >54% reachable dropouts with 1.56x–1.62x risk lift",
-            )
-            if weekly_f.empty:
-                empty()
-            else:
-                plot(oulad_weekly_signal_chart(weekly_f), "oulad_weekly")
-
-        with st.expander("Module presentations & weekly intervention metrics"):
-            table(
-                modules_f[
-                    [
-                        "code_module",
-                        "code_presentation",
-                        "students",
-                        "withdrawal_pct",
-                        "fail_pct",
-                        "completion_pct",
-                        "median_clicks_w1_4",
-                        "late_submission_pct",
-                    ]
-                ].sort_values("withdrawal_pct", ascending=False),
-                "oulad_module_presentations",
-                {
-                    "code_module": "Module",
-                    "code_presentation": "Presentation",
-                    "students": "Students",
-                    "withdrawal_pct": "Withdrawn (%)",
-                    "fail_pct": "Failed (%)",
-                    "completion_pct": "Completed (%)",
-                    "median_clicks_w1_4": "Median W1–4 clicks",
-                    "late_submission_pct": "Late submissions (%)",
-                },
-            )
-            table(
-                weekly_f.sort_values("cutoff_week"),
-                "oulad_weekly_signal",
-                {
-                    "cutoff_week": "Week",
-                    "active_students": "Still enrolled",
-                    "low_engagement_withdrawal_pct": "Low-eng withdrawn (%)",
-                    "rest_withdrawal_pct": "Rest withdrawn (%)",
-                    "risk_ratio": "Risk ratio",
-                    "preventable_share_pct": "Reachable withdrawals (%)",
-                },
-            )
-        st.caption(
-            "Dataset: Open University Learning Analytics Dataset (OULAD), CC BY 4.0 · "
-            "Kuzilek, Hlosta & Zdrahal (2017), DOI 10.6084/m9.figshare.5081998.v1."
-        )
-
 else:
     errors = data["quarantine"]
     total_errors = int(errors["Total"].sum()) if not errors.empty else 0
@@ -1045,7 +810,7 @@ else:
 
 with st.expander("Data sources and metric definitions"):
     st.caption(
-        f"Source: {source_label}. Synthetic data for learning and demonstration, plus real CC BY 4.0 OULAD insights. Analytical queries share the same published snapshot and filters."
+        f"Source: {source_label}. Synthetic data for learning and demonstration. Analytical queries share the same published snapshot and filters."
     )
     st.markdown(
         "**Net revenue** = original amount − discounts − refunds, attributed to the original payment date. **Completion rate** = completed / enrolled in the selected enrollment cohort. **Passing score** = at least 70% of questions."
@@ -1069,7 +834,7 @@ with st.expander("Data sources and metric definitions"):
         end=str(end),
         categories=selected_categories,
         comparison=prior,
-        synthetic=page != "OULAD Insights",
+        synthetic=True,
         timezone="UTC",
         currency="VND",
     )

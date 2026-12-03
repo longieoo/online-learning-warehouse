@@ -1,4 +1,4 @@
-"""Offline tests for the DuckDB / Parquet demo backend and OULAD dashboard rendering."""
+"""Offline tests for the DuckDB / Parquet demo backend."""
 
 import os
 from pathlib import Path
@@ -12,7 +12,6 @@ try:
         detail,
         operations_snapshot,
         options,
-        oulad_snapshot,
         snapshot,
     )
 except ModuleNotFoundError as error:
@@ -56,13 +55,8 @@ class ParquetBackendTests(unittest.TestCase):
             movers = detail(manifest["run_id"], "movers", bounds[0], bounds[1], categories)
             self.assertEqual(list(movers.columns), ["city", "year", "net_vnd"])
 
-            oulad = oulad_snapshot()
-            if oulad is not None:
-                self.assertEqual(int(oulad["early"].shape[0]), 32593)
-                self.assertEqual(int(oulad["modules"]["students"].sum()), 32593)
-
     @unittest.skipUnless(SNAPSHOT_MANIFEST.is_file(), "Committed Parquet snapshot absent")
-    def test_app_renders_all_seven_pages_in_parquet_mode_without_pipeline_controls(self):
+    def test_app_renders_all_six_pages_in_parquet_mode_without_pipeline_controls(self):
         with patch.dict(
             os.environ,
             {

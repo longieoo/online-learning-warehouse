@@ -188,7 +188,6 @@ class OfflinePageContracts(unittest.TestCase):
             ),
             patch("demo.data.snapshot", return_value=self.data),
             patch("demo.data.operations_snapshot", return_value=self.ops),
-            patch("demo.data.oulad_snapshot", return_value=None),
         ]
         for item in self.patches:
             item.start()

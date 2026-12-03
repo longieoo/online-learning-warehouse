@@ -327,21 +327,3 @@ def detail(run_id, kind, start, end, categories):
         return pd.DataFrame(columns=columns)
     frame.columns = columns
     return frame
-
-
-def oulad_snapshot():
-    oulad_dir = snapshot_dir() / "oulad"
-    manifest_path = oulad_dir / "oulad_manifest.json"
-    if not manifest_path.is_file():
-        return None
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    quality_path = oulad_dir / "oulad_quality.json"
-    quality = json.loads(quality_path.read_text(encoding="utf-8")) if quality_path.is_file() else {}
-    return dict(
-        manifest=manifest,
-        quality=quality,
-        early=pd.read_parquet(oulad_dir / "mart_oulad_early_engagement.parquet"),
-        late=pd.read_parquet(oulad_dir / "mart_oulad_late_submissions.parquet"),
-        modules=pd.read_parquet(oulad_dir / "mart_oulad_module_outcomes.parquet"),
-        weekly=pd.read_parquet(oulad_dir / "mart_oulad_weekly_signal.parquet"),
-    )
