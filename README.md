@@ -1,7 +1,7 @@
 # Online Learning Warehouse
 
-[![Warehouse checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml/badge.svg)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml)
-[![Security checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml/badge.svg)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml)
+[![Warehouse checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml/badge.svg?branch=main)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/smoke.yml)
+[![Security checks](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/longieoo/online-learning-warehouse/actions/workflows/security.yml)
 [![Streamlit Live Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://online-learning-warehouse.streamlit.app/)
 
 **Live Interactive Demo:** [online-learning-warehouse.streamlit.app](https://online-learning-warehouse.streamlit.app/) *(DuckDB over committed Parquet snapshot — no setup required)*

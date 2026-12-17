@@ -632,9 +632,11 @@ elif page == "Markets":
         instructors = data["instructors"].head(limit).copy()
         instructors["label"] = (
             instructors.apply(
-                lambda row: f"{row.full_name} · #{row.instructor_id}"
-                if instructors.full_name.duplicated(keep=False).loc[row.name]
-                else row.full_name,
+                lambda row: (
+                    f"{row.full_name} · #{row.instructor_id}"
+                    if instructors.full_name.duplicated(keep=False).loc[row.name]
+                    else row.full_name
+                ),
                 axis=1,
             )
             if not instructors.empty
