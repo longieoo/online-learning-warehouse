@@ -3,7 +3,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
-COPY requirements.txt requirements.lock.txt ./
+COPY requirements.lock.txt ./
 RUN pip install --no-cache-dir -r requirements.lock.txt && pip check
 
 FROM base AS runner

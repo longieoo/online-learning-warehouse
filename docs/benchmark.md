@@ -46,7 +46,7 @@ The convenient top-level CSV/Markdown copies are replaced individually. They are
 
 ## What this does not establish
 
-The experiment does not measure query CPU, engine peak memory, I/O, concurrent users, cold-cache performance, multiple hosts or production availability. Data is synthetic and fixed to the modeled learning scenario. Historical results in [verification](verification/README.md) retain their original dates and protocol; the new explicit parity query, storage boundary and integrity checks are not retroactively applied to them.
+The experiment does not measure query CPU, engine peak memory, I/O, concurrent users, cold-cache performance, multiple hosts or production availability. Data is synthetic and fixed to the modeled learning scenario. Measured benchmark records and reproduction notes live in [verification](verification/README.md).
 
 ## 5.72M-row visual comparison (02 December 2026)
 

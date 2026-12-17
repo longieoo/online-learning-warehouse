@@ -15,6 +15,14 @@ class CliTests(unittest.TestCase):
         args = parse_args(["all", "--enrollments", "5000", "--runs", "3", "--warmups", "0"])
         self.assertEqual((args.enrollments, args.runs, args.warmups), (5000, 3, 0))
 
+    def test_snapshot_command_parses_default_and_custom_output_dir(self):
+        default_args = parse_args(["snapshot"])
+        self.assertEqual(default_args.command, "snapshot")
+        self.assertEqual(default_args.out_dir, "demo/snapshot")
+        custom_args = parse_args(["snapshot", "--out-dir", "tmp/snap"])
+        self.assertEqual(custom_args.command, "snapshot")
+        self.assertEqual(custom_args.out_dir, "tmp/snap")
+
     def test_invalid_size_and_timing_arguments_fail_during_parse(self):
         for arguments in [
             ["generate", "--enrollments", "0"],
@@ -24,6 +32,7 @@ class CliTests(unittest.TestCase):
             ["generate", "--seed", "-1"],
             ["reports", "--reuse-mirror"],
             ["doctor", "--mode", "incremental"],
+            ["doctor", "--out-dir", "tmp/snap"],
         ]:
             with self.subTest(arguments=arguments), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as error:
@@ -35,7 +44,7 @@ class CliTests(unittest.TestCase):
         code = """import builtins, runpy, sys
 original = builtins.__import__
 def guarded(name, *args, **kwargs):
-    if name.startswith(('etl', 'psycopg2', 'clickhouse_connect')):
+    if name.startswith(('etl', 'psycopg2', 'clickhouse_connect', 'pyarrow', 'pandas', 'scripts')):
         raise AssertionError('Database import attempted for --help')
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded

@@ -1,4 +1,4 @@
-# Runbook
+# Operations & Runbook
 
 ## Start and inspect
 
@@ -11,7 +11,7 @@ docker compose run --rm runner python cli.py all
 docker compose --profile demo up -d --wait dashboard
 ```
 
-The default source has 500,000 enrollments and more than 5.7 million rows. `all` initializes, generates only if empty, runs full ETL, exports reports and benchmarks. It takes longer than an ETL-only timing because it includes all these steps. Ports default to PostgreSQL 55432, ClickHouse HTTP 58123 and dashboard 8501, bound only to `127.0.0.1`.
+The default source has 500,000 enrollments and more than 5.7 million rows. `all` initializes, generates only if empty, runs full ETL, exports reports and benchmarks. Ports default to PostgreSQL 55432, ClickHouse HTTP 58123 and dashboard 8501, bound only to `127.0.0.1`.
 
 ```sh
 docker compose ps
@@ -19,31 +19,47 @@ docker compose logs --tail 80 postgres clickhouse dashboard
 docker compose run --rm runner python cli.py doctor
 ```
 
-`doctor` reads connectivity, role boundaries, publication state and open quarantine. It does not fix data. `setup` initializes database contracts; do not run it concurrently with ingestion or source writes. Fresh volumes and existing volumes are different cases: an exported JSON file alone does not make new databases ready.
+`doctor` reads connectivity, role boundaries, publication state and open quarantine without mutating data. `setup` initializes database contracts; do not run it concurrently with ingestion or source writes.
 
-## Normal update cycle
+## Normal update cycle & Parquet snapshot refresh
 
 ```sh
 docker compose run --rm runner python -m demo.seed_incremental
 docker compose run --rm runner python cli.py pipeline --mode incremental
 docker compose run --rm runner python cli.py reports
+docker compose run --rm runner python cli.py snapshot
 ```
 
-The first command deliberately inserts synthetic activity. Omit it when your source already contains the changes you want to process. Empty incremental runs scan Gold fingerprints before reuse, so they perform integrity work even when extraction finds no changes. A long open source transaction can defer newer committed changes; check source transaction age before assuming ingestion has stalled.
+The first command deliberately inserts synthetic activity; omit it when your source already contains the changes you want to process. Empty incremental runs verify Gold table UUIDs and content fingerprints before reuse. Use `python cli.py snapshot` (or `--out-dir <dir>`) to export a new committed DuckDB/Parquet demo snapshot under `demo/snapshot/`.
 
-Open the dashboard and use **Refresh data** to load the latest committed publication. Dashboard requests read a coherent snapshot under a shared lock. Cached results are tied to the publication run. Pipeline execution from the browser is disabled by default; use the CLI for operational changes.
+Open the dashboard and use **Refresh data** to load the latest committed publication under a shared advisory lock. Pipeline execution from the browser is disabled by default (`DW_DASHBOARD_ALLOW_PIPELINE=0`); enabling it is intended only for a trusted localhost operator demo and adds no authentication.
 
-## Failed ingestion or publication
+## Resource limits & UI configuration
 
-Inspect `artifacts/pipeline.json`, the matching file under `artifacts/runs`, and runner logs. The last attempt may be failed while an earlier committed Gold remains available. Do not manually advance checkpoints or delete pending changes/revision state.
+Set resource limits in `.env` before starting services:
+
+| Variable | Default | Applies to |
+|---|---|---|
+| `DW_CPUS` | `4` | PostgreSQL, ClickHouse and runner CPU quota |
+| `PG_MEMORY_LIMIT` | `2g` | PostgreSQL container |
+| `CH_MEMORY_LIMIT` | `3g` | ClickHouse container |
+| `RUNNER_MEMORY_LIMIT` | `1500m` | ETL and benchmark client container |
+| `DASHBOARD_MEMORY_LIMIT` | `1500m` | Streamlit container |
+| `DW_DASHBOARD_ALLOW_PIPELINE` | `0` | Explicit local operator opt-in |
+
+Memory strings are Docker container limits, not measured query memory. Recreate affected containers after changing limits.
+
+## Failed ingestion or publication recovery
+
+Inspect `artifacts/pipeline.json`, the matching run log under `artifacts/runs`, and runner logs. The latest attempt may fail while the previously committed Gold remains intact. Never delete `gold_build`, manually advance checkpoints, or drop pending changes/tombstones to suppress an error.
 
 ```sh
 docker compose run --rm runner python cli.py pipeline --mode incremental
 ```
 
-Retry performs pending-publication recovery before new ingestion. If UUIDs do not match the recovery plan, preserve `gold_build` and `staging.pipeline_runs` for investigation. Do not drop candidate tables to suppress the error. SQL clients outside the project must avoid partial publication or cooperate with the project lock.
+Retry executes durable pending-publication recovery before new ingestion: if `EXCHANGE TABLES` stopped mid-publication, the runner compares live table UUIDs against the stored swap plan in `staging.pipeline_runs` and restores consistency before continuing.
 
-After a required source-column/type change, update schema contracts and mapping and run a full load. Additive fields outside the contract are ignored. A valid source correction resolves the corresponding rejection; an invalid update keeps the preceding clean Silver row. Failures in cross-table or aggregate checks block candidate publication.
+After a required source-column/type change, update schema contracts and mapping and run a full load (`--mode full`). Additive fields outside the contract are ignored. A valid source correction resolves the corresponding quarantine row; an invalid update preserves the preceding clean Silver row. Failures in cross-table or aggregate checks block candidate publication.
 
 ## Benchmark
 
@@ -51,21 +67,16 @@ After a required source-column/type change, update schema contracts and mapping 
 docker compose run --rm runner python cli.py benchmark --runs 5 --warmups 2
 ```
 
-This creates/replaces only the comparison mirror, verifies complete data parity and measures queries serially. It is not a source write. `--reuse-mirror` avoids the copy only when the existing mirror passes parity. Even `--warmups 0` executes an untimed parity query, so it is not a cold-cache experiment. See [benchmark methodology](benchmark.md).
+This creates/replaces only the comparison mirror, verifies full-row SHA-256 parity across 11 tables and multiset output parity across 7 analytical queries, and measures queries serially. `--reuse-mirror` reuses the copy only when existing parity holds. See [benchmark methodology](benchmark.md).
 
-`artifacts/benchmark/metadata.json` describes the latest attempt, including failure. `latest.json` points only to a complete successful bundle in `history/<benchmark_run>`. Use that pointer and its SHA-256 list when consuming multiple result files. Compatibility CSV/Markdown paths remain convenient individual copies; they are not a transaction across all files.
+## Verification levels
 
-## Verify safely
+- **Static & offline unit checks (`python scripts/check.py --fail-on-skip`)**: runs Ruff lint/format and unit tests. Database-backed suites (`integration = True`) require `--integration` against a populated warehouse.
+- **Isolated Docker verifier (`python scripts/verify.py`)**: requires only host Python and Docker. Allocates a unique Compose project (`learning-dw-smoke-*`), unused loopback ports, 2 CPU quotas, and `artifacts/verification/<project>/` without touching any main containers or volumes. Initializes 5,000 enrollments and runs full ETL, reports, benchmark parity, unit/integration suites, deliberate failure/recovery scenarios, dashboard checks and `doctor`, then stops only its own project while keeping volumes for inspection.
+  - Deliberate failure scenarios enforce an isolated project marker and `DW_ALLOW_SCENARIOS=1`; never disable those guards against shared data.
+  - A 5,000-enrollment smoke run validates correctness and recovery scenarios; it is not a replacement for full-scale benchmarking or backup-restoration qualification.
 
-```sh
-python scripts/verify.py
-```
-
-Only Python's standard library and Docker are needed on the host. Verification allocates a unique Compose project, unused loopback ports and isolated artifacts. It refuses to reuse existing project resources. The suite initializes 5,000 enrollments, runs ETL/reports/benchmark, offline and live integration checks, deliberate fault scenarios and dashboard reconciliation. It then stops only its own project and preserves its volumes and logs. `scripts/verify.ps1` is a compatibility wrapper on Windows.
-
-Deliberate failure scenarios require the explicit test-project marker and matching artifact path, as well as the opt-in flag. They reject an ordinary main project. Never repoint their connection variables to shared data. A small fresh-volume smoke proves the tested scenarios, not full-scale throughput or production availability.
-
-## Stop, retain and restore
+## Stop, retain and boundaries
 
 ```sh
 docker compose stop
@@ -73,8 +84,4 @@ docker compose up -d --wait postgres clickhouse
 docker compose --profile demo up -d --wait dashboard
 ```
 
-These commands preserve volumes. `down -v` destroys project data and is not part of normal operation. Keep both source and staging/control backups aligned with the corresponding Gold state. Back up PostgreSQL databases with `pg_dump` and Gold through supported ClickHouse backups or consistent stopped-volume snapshots. This repository does not yet qualify a full backup restoration process; do not treat crash-recovery tests as backup-restore evidence.
-
-## Evidence and known boundaries
-
-Versioned summaries live in [verification](verification/README.md). Runtime artifacts, caches, credentials and database volumes stay outside Git. Historical large-data measurements retain their original dates and resource budgets; current upgrade smoke evidence has its own scope and timestamps. Local-host credentials and shared ClickHouse roles are intended for a learning demo, not public network deployment.
+These commands preserve volumes (`down -v` destroys local data). Versioned benchmark summaries live in [verification](verification/README.md); runtime artifacts, caches, credentials and database volumes stay outside Git.

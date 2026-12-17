@@ -17,7 +17,7 @@ For ETL, schema, SQL, dashboard or container changes, also run the complete fres
 python scripts/verify.py
 ```
 
-It selects unused localhost ports, creates a unique Compose project and writes logs and a receipt under `artifacts/verification/<project>/`. The verifier stops only its own project and preserves its volumes. `scripts/verify.ps1` remains a Windows compatibility wrapper.
+It selects unused localhost ports, creates a unique Compose project and writes logs and a receipt under `artifacts/verification/<project>/`. The verifier stops only its own project and preserves its volumes.
 
 Failure scenarios require an isolated project marker and isolated artifact path in addition to `DW_ALLOW_SCENARIOS=1`. Let the verifier set these; do not copy the override into your regular `.env`.
 

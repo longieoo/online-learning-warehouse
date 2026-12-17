@@ -21,7 +21,7 @@ The full Docker stack generates **500,000 enrollments / 5,722,103 deterministic 
 - **Transactional incremental ETL (`Safe-XID`)**: Captures source inserts, updates, and deletes in `oltp.change_journal` via triggers, gates extraction below `pg_snapshot_xmin(pg_current_snapshot())` so late-committing transactions are never skipped, and maintains durable tombstones against stale replay.
 - **Schema Guard, Quarantine & 123-check quality gate**: Ignores additive non-contract columns, stops on breaking schema drift, isolates invalid rows in `quarantine.quarantine_records` (retaining the last clean Silver row on invalid updates and auto-resolving on upstream fix), and enforces 123 automated checks (including 0-VND revenue reconciliation and all-column content fingerprints) on `gold_build` before publication.
 - **Recoverable publication & concurrency safety**: Coordinates writers and readers via PostgreSQL advisory locks, persists UUID swap plans in `staging.pipeline_runs` prior to `EXCHANGE TABLES` for crash recovery, and validates empty incremental runs against live Gold fingerprints.
-- **Dual `$0` Dashboard Backend (`DW_BACKEND=clickhouse|parquet`)**: Serves live ClickHouse Gold + PostgreSQL control tables locally, or runs offline / on **Streamlit Community Cloud** via DuckDB over a committed **3.91 MiB** Parquet snapshot (`demo/cloud_app.py`) with a visible snapshot banner.
+- **Dual `$0` Dashboard Backend (`DW_BACKEND=clickhouse|parquet`)**: Serves live ClickHouse Gold + PostgreSQL control tables locally, or runs offline / on **Streamlit Community Cloud** via DuckDB over a committed **3.93 MiB** Parquet snapshot (`demo/cloud_app.py`) with a visible snapshot banner.
 
 ## Architecture
 
@@ -48,7 +48,7 @@ flowchart LR
 | Quarantine & Control | `dwh_staging.quarantine`, `staging` | Rejected JSON payloads, Safe-XID checkpoints, tombstones, UUID swap plans |
 | Silver | `dwh_staging.silver` | Type-normalized, deduplicated current rows |
 | Candidate / Serving | ClickHouse `gold_build` → `gold` | 4 facts, 7 dimensions, 2 materialized summary tables |
-| Cloud / Instant Demo | `demo/snapshot/` (`3.91 MiB` Parquet) | 25K-enrollment Gold snapshot queried offline via DuckDB (`DW_BACKEND=parquet`) |
+| Cloud / Instant Demo | `demo/snapshot/` (`3.93 MiB` Parquet) | 25K-enrollment Gold snapshot queried offline via DuckDB (`DW_BACKEND=parquet`) |
 | Comparison mirror | `dwh_staging.benchmark` | 11-table PostgreSQL mirror verified by full-row SHA-256 |
 
 See [Architecture](docs/architecture.md), [Source-to-Target Mapping](docs/mapping.md), and [Data Quality & Quarantine](docs/data_quality.md) for details.
@@ -84,18 +84,18 @@ The 6-page Streamlit app spans **Overview**, **Finance**, **Learning**, **Quizze
 
 ### Option 1 — Zero-Infra Instant Demo (Live Cloud or Local DuckDB / Parquet)
 
-Try the live hosted workspace immediately at **[online-learning-warehouse.streamlit.app](https://online-learning-warehouse.streamlit.app/)**, or run locally with no Docker required from the committed `3.91 MiB` Parquet snapshot:
+Try the live hosted workspace immediately at **[online-learning-warehouse.streamlit.app](https://online-learning-warehouse.streamlit.app/)**, or run locally with no Docker required from the committed `3.93 MiB` Parquet snapshot:
 
 ```sh
-python -m pip install -r demo/requirements.txt
+python -m pip install -r requirements.txt
 streamlit run demo/cloud_app.py
 ```
 
 If forking/redeploying on **Streamlit Community Cloud**: set **Main file path** to `demo/cloud_app.py` and select **Python `3.12`** under **Advanced settings**.
 
-### Option 2 — Full Local Stack (Docker Compose or GitHub Codespaces)
+### Option 2 — Full Local Stack (Docker Compose)
 
-Requires **Docker Engine** and **Docker Compose v2** (or open directly in **GitHub Codespaces** via [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json)):
+Requires **Docker Engine** and **Docker Compose v2**:
 
 ```sh
 # 1. Start databases and build runner + dashboard images
@@ -130,11 +130,11 @@ python scripts/check.py --fail-on-skip
 
 | Path | Contents |
 |---|---|
-| `cli.py` | Unified CLI (`setup`, `generate`, `pipeline`, `validate`, `reports`, `benchmark`, `doctor`, `all`) |
+| `cli.py` | Unified CLI (`setup`, `generate`, `pipeline`, `validate`, `reports`, `benchmark`, `snapshot`, `doctor`, `all`) |
 | `oltp/` | 3NF source schema, transactional change-journal triggers, deterministic synthetic generator |
 | `etl/` | Bootstrap, schema guard, validator, Safe-XID watermark, Silver staging, Gold build, 123-check gate, crash recovery, `doctor` |
 | `dw/ddl/` | Staging/control/quarantine DDL, ClickHouse Gold schema, and materialized views |
 | `analytics/` & `benchmark/` | 10 analytical SQL queries (`R01–R10`), SHA-256 CSV exporter, and PostgreSQL vs ClickHouse benchmark |
 | `demo/` | 6-page Streamlit workspace, DuckDB/Parquet backend (`demo/parquet_backend.py`), `demo/cloud_app.py`, committed Parquet snapshot |
 | `tests/` & `scripts/` | Offline unit tests, fault-injection scenarios, Ruff/test runner, Parquet exporter, and 12-step Docker verifier |
-| `docs/` | [Documentation Hub](docs/README.md) · [Architecture](docs/architecture.md) · [Data Dictionary](docs/data_dictionary.md) · [Benchmark](docs/benchmark.md) · [Security](SECURITY.md) |
+| `docs/` | [Documentation Hub](docs/README.md) · [Architecture](docs/architecture.md) · [Data Dictionary](docs/data_dictionary.md) · [Benchmark](docs/benchmark.md) · [Runbook](docs/runbook.md) · [Security](SECURITY.md) · [License](LICENSE) |

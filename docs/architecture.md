@@ -101,4 +101,4 @@ Only after all exchanges and feeds succeed does one PostgreSQL transaction commi
 
 All host ports bind to loopback. Memory limits are configurable and recorded in benchmark metadata. CPU limits are quotas on a shared host. Application containers use an init process and prohibit privilege escalation.
 
-The ClickHouse account is shared between ETL and dashboard in this local demo. Read-only UI controls are not database authorization. There is no application authentication, distributed HA, tested backup restoration or production load qualification. Put authentication and separate least-privilege database roles in place before considering a network deployment. See [security](../SECURITY.md) and [operations](operations.md).
+The ClickHouse account is shared between ETL and dashboard in this local demo. Read-only UI controls are not database authorization. There is no application authentication, distributed HA, tested backup restoration or production load qualification. Put authentication and separate least-privilege database roles in place before considering a network deployment. See [security](../SECURITY.md) and [runbook](runbook.md).

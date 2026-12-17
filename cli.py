@@ -40,6 +40,7 @@ def parse_args(argv=None):
             "validate",
             "reports",
             "benchmark",
+            "snapshot",
             "doctor",
             "all",
         ],
@@ -65,11 +66,18 @@ def parse_args(argv=None):
         help="Verify and reuse the existing PostgreSQL Gold mirror",
     )
     parser.add_argument("--mode", choices=["full", "incremental"], default="full")
+    parser.add_argument(
+        "--out-dir",
+        default="demo/snapshot",
+        help="Output directory for Parquet snapshot export (default: demo/snapshot)",
+    )
     args = parser.parse_args(argv)
     if args.reuse_mirror and args.command not in ("benchmark", "all"):
         parser.error("--reuse-mirror is only valid for benchmark/all")
     if args.mode != "full" and args.command not in ("pipeline", "all"):
         parser.error("--mode is only valid for pipeline/all")
+    if args.out_dir != "demo/snapshot" and args.command != "snapshot":
+        parser.error("--out-dir is only valid for snapshot")
     return args
 
 
@@ -94,6 +102,11 @@ def main(argv=None):
         from etl.doctor import doctor
 
         print(json.dumps(doctor(), indent=2, ensure_ascii=False, default=str))
+        return
+    if args.command == "snapshot":
+        from scripts.export_parquet_snapshot import export_snapshot
+
+        export_snapshot(args.out_dir)
         return
     with project_lock(shared=args.command == "reports"):
         if args.command in ("generate", "all"):
